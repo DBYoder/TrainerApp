@@ -40,7 +40,10 @@ LOG_FILE = None
 def log_event(kind: str, **data) -> None:
     rec = {"t": round(time.monotonic() - T0, 3), "kind": kind, **data}
     line = json.dumps(rec, default=str)
-    print(line if kind in ("error", "step", "result") else _pretty(rec))
+    if kind == "error":
+        print(f"ERROR: {rec.get('msg')}")
+    else:
+        print(line if kind in ("step", "result") else _pretty(rec))
     if LOG_FILE:
         LOG_FILE.write(line + "\n")
         LOG_FILE.flush()
@@ -203,10 +206,25 @@ def main() -> int:
     args = p.parse_args()
     logging.basicConfig(level=logging.DEBUG if args.debug else logging.WARNING)
     LOG_FILE = open(Path(args.log), "w", encoding="utf-8")
+    import platform
+
+    try:
+        import bleak
+        bleak_version = getattr(bleak, "__version__", "?")
+    except ImportError:
+        bleak_version = "not installed"
+    log_event("env", python=platform.python_version(), system=platform.platform(), bleak=bleak_version, argv=sys.argv[1:])
     try:
         return asyncio.run(main_async(args))
     except KeyboardInterrupt:
         return 130
+    except Exception as exc:  # report instead of a bare traceback; the log carries it back to me
+        import traceback
+
+        log_event("error", msg=f"{type(exc).__name__}: {exc}", trace=traceback.format_exc())
+        print("\nThe test stopped with an error (details saved in the log).")
+        print("Common causes: Bluetooth is off, another app (Zwift, Wahoo, Companion) is connected to the device.")
+        return 1
     finally:
         LOG_FILE.close()
 

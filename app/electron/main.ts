@@ -2,7 +2,7 @@ import { app, BrowserWindow, ipcMain } from 'electron';
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, statSync, truncateSync } from 'node:fs';
 import { join } from 'node:path';
 import { SqliteRepository } from '../src/storage/sqlite';
 import { REPOSITORY_METHODS } from '../src/storage/types';
@@ -16,6 +16,15 @@ let endpointPromise: Promise<Endpoint> | null = null;
 function deviceCommand(token: string): { cmd: string; args: string[]; cwd?: string; backend: string } {
   const backend = process.env.CADENCE_DEVICE_BACKEND ?? (app.isPackaged ? 'ble' : 'sim');
   const tail = ['--token', token, '--backend', backend];
+  // Simple form used by the test package launchers: a Python interpreter plus the device/ folder.
+  if (process.env.CADENCE_DEVICE_PYTHON) {
+    return {
+      cmd: process.env.CADENCE_DEVICE_PYTHON,
+      args: ['-m', 'cadence_device.service', ...tail],
+      cwd: process.env.CADENCE_DEVICE_DIR,
+      backend,
+    };
+  }
   if (process.env.CADENCE_DEVICE_CMD) {
     const [cmd, ...rest] = JSON.parse(process.env.CADENCE_DEVICE_CMD) as string[];
     return { cmd, args: [...rest, ...tail], cwd: process.env.CADENCE_DEVICE_CWD, backend };
@@ -42,6 +51,7 @@ function ensureDeviceService(): Promise<Endpoint> {
       return done({ error: `could not start ${cmd}: ${String(e)}` });
     }
     deviceProc = proc;
+    log(`device service: starting ${cmd} ${args.filter((a) => a !== token).join(' ')} (cwd ${cwd ?? '-'})`);
     let buf = '';
     let stderr = '';
     proc.stdout!.on('data', (chunk: Buffer) => {
@@ -53,9 +63,16 @@ function ensureDeviceService(): Promise<Endpoint> {
         } catch { /* not a JSON line */ }
       }
     });
-    proc.stderr!.on('data', (c: Buffer) => { stderr = (stderr + c.toString()).slice(-2000); });
-    proc.on('error', (e) => done({ error: `could not start ${cmd}: ${e.message}` }));
+    proc.stderr!.on('data', (c: Buffer) => {
+      stderr = (stderr + c.toString()).slice(-2000);
+      log(`device service stderr: ${c.toString().trimEnd()}`);
+    });
+    proc.on('error', (e) => {
+      log(`device service spawn error: ${e.message}`);
+      done({ error: `could not start ${cmd}: ${e.message}` });
+    });
     proc.on('exit', (code) => {
+      log(`device service exited with code ${code}`);
       deviceProc = null;
       endpointPromise = null; // allow a retry
       done({ error: `device service exited (code ${code}). ${stderr.trim().split('\n').slice(-3).join(' ')}` });
@@ -70,6 +87,22 @@ function stopDeviceService(): void {
   deviceProc = null;
   endpointPromise = null;
 }
+
+/** Append to cadence.log in the user-data folder; it is what to send back when something goes wrong. */
+function log(line: string): void {
+  try {
+    const dir = app.getPath('userData');
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, 'cadence.log');
+    if (existsSync(file) && statSync(file).size > 2_000_000) truncateSync(file, 0);
+    appendFileSync(file, `${new Date().toISOString()} ${line}\n`);
+  } catch {
+    /* logging must never break the app */
+  }
+}
+
+process.on('uncaughtException', (e) => log(`uncaughtException: ${e.stack ?? e}`));
+process.on('unhandledRejection', (e) => log(`unhandledRejection: ${String(e)}`));
 
 let repo: SqliteRepository | null = null;
 let win: BrowserWindow | null = null;
@@ -110,6 +143,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    log(`Cadence starting (packaged=${app.isPackaged}, userData=${app.getPath('userData')})`);
     repo = openDatabase();
     const allowed = new Set<string>(REPOSITORY_METHODS);
     ipcMain.handle('storage', async (_event, method: string, args: unknown[]) => {
