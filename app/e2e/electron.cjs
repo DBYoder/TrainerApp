@@ -69,6 +69,10 @@ async function launch(db) {
     await win.waitForTimeout(400);
     const offset = (await win.locator('.stat:has-text("Shift offset") .value').textContent()).trim();
     assert(offset === '+2', 'a shift event from the service changes the target offset');
+    // Dropping the trainer mid-ride pauses the ride and says so
+    await win.click('button:has-text("Disconnect")');
+    await win.waitForSelector('text=/Trainer disconnected, so the ride is paused/');
+    assert((await win.locator('button.primary:has-text("Resume")').count()) === 1, 'ride is paused after the trainer drops');
     assert(errors.length === 0, 'no console or page errors: ' + JSON.stringify(errors));
     console.log('ELECTRON E2E PASSED');
   } catch (e) {

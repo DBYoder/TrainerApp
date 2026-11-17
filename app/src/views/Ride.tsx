@@ -31,6 +31,9 @@ export function Ride() {
   const shiftStepRef = useRef(shiftStep);
   shiftStepRef.current = shiftStep;
   const [phase, setPhase] = useState<Phase>('idle');
+  const phaseRef = useRef<Phase>('idle');
+  phaseRef.current = phase;
+  const [notice, setNotice] = useState('');
   const [elapsed, setElapsed] = useState(0);
   const [offset, setOffset] = useState(0);
   const [sample, setSample] = useState<TrainerSample | null>(null);
@@ -53,6 +56,14 @@ export function Ride() {
   const info = segmentInfoAt(segs, elapsed);
   const idx = info?.index ?? -1;
   const done = total > 0 && elapsed >= total;
+
+  /** Pause the clock (no-op unless running). Used by the button and by connection loss. */
+  const pause = useCallback(() => {
+    if (phaseRef.current !== 'running') return;
+    phaseRef.current = 'paused';
+    clock.current.accumulatedMs += performance.now() - clock.current.resumedAt;
+    setPhase('paused');
+  }, []);
 
   // Pick the trainer: a simulation, or the Python device service (real hardware).
   useEffect(() => {
@@ -86,11 +97,24 @@ export function Ride() {
         }
         if (cancelled) { c.disconnect(); return; }
         attach(c);
+        // Losing the trainer mid-ride must not let the clock run on unnoticed.
+        offs.push(c.onStatus((st) => {
+          if (st.trainer.state !== 'connected' && phaseRef.current === 'running') {
+            pause();
+            setNotice('Trainer disconnected, so the ride is paused. Reconnect below, then press Resume.');
+          }
+        }));
+        offs.push(c.onLink((up) => {
+          if (!up && phaseRef.current === 'running') {
+            pause();
+            setNotice('Lost the link to the device service, so the ride is paused. It is reconnecting; press Resume once the trainer shows Connected.');
+          }
+        }));
         setDeviceClient(c);
       })();
     }
     return () => { cancelled = true; offs.forEach((off) => off()); t?.disconnect(); if (trainerRef.current === t) trainerRef.current = null; };
-  }, [source]);
+  }, [source, pause]);
 
   const finish = useCallback(() => {
     const d = data.current;
@@ -136,10 +160,10 @@ export function Ride() {
   }, [targetW, phase, done]);
 
   const toggle = () => {
+    setNotice('');
     const c = clock.current;
     if (phase === 'running') {
-      c.accumulatedMs += performance.now() - c.resumedAt;
-      setPhase('paused');
+      pause();
     } else {
       if (phase === 'idle') data.current.startedAt = new Date().toISOString();
       c.resumedAt = performance.now();
@@ -201,7 +225,7 @@ export function Ride() {
     <div className="page">
       <div className="row">
         <h1 className="grow">{workout.name}</h1>
-        {hasDeviceService && phase === 'idle' && (
+        {hasDeviceService && phase === 'idle' && elapsed === 0 && (
           <select value={source} onChange={(e) => setSource(e.target.value as 'sim' | 'device')} aria-label="Trainer source">
             <option value="sim">Simulated trainer</option>
             <option value="device">Trainer and controller</option>
@@ -211,6 +235,7 @@ export function Ride() {
       </div>
       {source === 'device' && deviceClient && <DevicePanel client={deviceClient} />}
       {source === 'device' && deviceError && <p role="alert" className="banner">{deviceError}</p>}
+      {notice && <p role="alert" className="banner">{notice}</p>}
       <div className="stats">
         <Stat label="Target" value={`${targetW}`} unit="W" big />
         <Stat label="Power" value={sample ? `${sample.powerW}` : '–'} unit="W" big />

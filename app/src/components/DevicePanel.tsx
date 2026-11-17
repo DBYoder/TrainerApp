@@ -46,7 +46,7 @@ export function DevicePanel({ client }: { client: DeviceClient }) {
         >
           Connect
         </button>
-        <button onClick={() => client.disconnect()}>Disconnect</button>
+        <button onClick={() => client.disconnectDevices()}>Disconnect</button>
       </div>
       {list && (
         <div className="fields">

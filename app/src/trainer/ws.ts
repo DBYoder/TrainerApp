@@ -119,6 +119,11 @@ export class DeviceClient implements TrainerClient {
   }
 
   scan(): void { this.send({ type: 'scan' }); }
+  /** Drop the trainer and controller but keep the link to the service. */
+  disconnectDevices(): void {
+    this.lastTarget = null;
+    this.send({ type: 'disconnect' });
+  }
   connectDevices(trainerId: string | null, controllerIds: string[]): void {
     this.send({ type: 'connect', trainerId, controllerIds });
   }

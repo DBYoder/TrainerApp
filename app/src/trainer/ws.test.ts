@@ -60,6 +60,21 @@ describe('DeviceClient', () => {
     c.disconnect();
   });
 
+  it('disconnectDevices keeps the link and stops resending the target after reconnect', async () => {
+    const svc = fakeService();
+    const c = new DeviceClient(svc.url);
+    await c.connect();
+    c.setTargetPower(180);
+    c.disconnectDevices();
+    await until(() => svc.received.length === 2);
+    expect(svc.received[1]).toEqual({ type: 'disconnect' });
+    svc.sockets[0].terminate();
+    await until(() => svc.sockets.length === 2, 4000);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(svc.received.filter((m) => m.type === 'target_power')).toHaveLength(1); // not resent
+    c.disconnect();
+  });
+
   it('rejects when nothing is listening', async () => {
     const c = new DeviceClient('ws://127.0.0.1:1');
     await expect(c.connect()).rejects.toThrow(/unreachable/);
