@@ -63,3 +63,12 @@ main { flex: 1; padding: 20px; max-width: 1280px; width: 100%; margin: 0 auto; }
 .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; }
 .stat .value { font-size: 1.4rem; font-weight: 600; font-variant-numeric: tabular-nums; } .stat.big .value { font-size: 2.2rem; }
 .detail.sticky { position: sticky; top: 16px; }
+.spaced { margin-top: 24px; }
+.weekbars { display: flex; gap: 8px; align-items: flex-end; height: 130px; margin: 12px 0 4px; }
+.weekbar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; font-size: .75em; }
+.weekbar .bar { width: 100%; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 2px; }
+label.inline { display: flex; flex-direction: row; align-items: center; gap: 8px; font-size: .9em; color: var(--muted); }
+.table-wrap { overflow-x: auto; }
+.plan-table { border-collapse: collapse; font-size: .78em; width: 100%; }
+.plan-table th, .plan-table td { border: 1px solid var(--border); padding: 3px 5px; text-align: left; vertical-align: top; }
+.plan-table th { color: var(--muted); font-weight: 500; }

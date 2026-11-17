@@ -1,6 +1,7 @@
 import { Builder } from './views/Builder';
 import { Calendar } from './views/Calendar';
 import { Library } from './views/Library';
+import { Plans } from './views/Plans';
 import { Profiles } from './views/Profiles';
 import { Ride } from './views/Ride';
 import { useActiveProfile, useStore } from './store';
@@ -8,6 +9,7 @@ import type { View } from './store';
 
 const NAV: Array<[View, string]> = [
   ['calendar', 'Calendar'],
+  ['plans', 'Plans'],
   ['library', 'Library'],
   ['builder', 'Builder'],
   ['ride', 'Ride'],
@@ -35,6 +37,7 @@ export function App() {
       </header>
       <main>
         {view === 'calendar' && <Calendar />}
+        {view === 'plans' && <Plans />}
         {view === 'library' && <Library />}
         {/* key resets the builder when switching workouts or riders */}
         {view === 'builder' && <Builder key={`${activeId}-${editing?.id ?? 'new'}`} />}

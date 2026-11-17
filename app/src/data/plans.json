@@ -1,0 +1,646 @@
+[
+ {
+  "id": "base-8",
+  "name": "Base Builder",
+  "description": "Eight weeks of aerobic base for riders new to structured training. Three rides a week: two weekday sessions and a longer weekend ride, with an easier week every fourth week.",
+  "level": "beginner",
+  "focus": "Endurance base",
+  "daysPerWeek": 3,
+  "weeks": [
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-endurance_steady_72pct_50min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-tempo_progression_2x3min-1min_80pct_50min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-endurance_steady_66pct_85min"
+     }
+    ],
+    "tss": 133,
+    "seconds": 10500
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-endurance_steady_68pct_55min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-tempo_1x35min_78pct_55min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-endurance_steady_68pct_85min"
+     }
+    ],
+    "tss": 148,
+    "seconds": 11700
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-endurance_steady_68pct_58min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-tempo_progression_2x3min-1min_80pct_52min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-endurance_steady_68pct_95min"
+     }
+    ],
+    "tss": 157,
+    "seconds": 12180
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-endurance_steady_65pct_40min_v2"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-endurance_1x3min_85pct_42min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-endurance_steady_65pct_65min"
+     }
+    ],
+    "tss": 93,
+    "seconds": 8830
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-endurance_8x45s-1min_90pct_60min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-sweet_spot_2x15min-10min_90pct_60min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-endurance_steady_65pct_105min_v4"
+     }
+    ],
+    "tss": 171,
+    "seconds": 13140
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-endurance_steady_70pct_60min_v2"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-sweet_spot_3x10min-5min_90pct_65min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-endurance_steady_65pct_110min"
+     }
+    ],
+    "tss": 178,
+    "seconds": 13800
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-endurance_steady_67pct_65min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-sweet_spot_3x10min-5min_90pct_70min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-z2_steady_61pct_119min"
+     }
+    ],
+    "tss": 191,
+    "seconds": 14820
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-endurance_steady_65pct_45min_v2"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-endurance_steady_65pct_45min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-endurance_steady_62pct_85min"
+     }
+    ],
+    "tss": 110,
+    "seconds": 10500
+   }
+  ]
+ },
+ {
+  "id": "sweet-spot-8",
+  "name": "Sweet Spot Build",
+  "description": "Eight weeks built around sweet spot work for time-crunched riders. Four rides a week. Sweet spot sessions get longer and a little harder, with an easier week every fourth week.",
+  "level": "intermediate",
+  "focus": "Sweet spot / FTP",
+  "daysPerWeek": 4,
+  "weeks": [
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-sweet_spot_6x5min-2min_90pct_55min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-tempo_1x35min_84pct_55min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-sweet_spot_4x8min-5min_90pct_65min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-endurance_steady_66pct_85min"
+     }
+    ],
+    "tss": 226,
+    "seconds": 14700
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-sweet_spot_1x30min_88pct_60min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-tempo_1x2885s_82pct_60min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-sweet_spot_3x12min-5min_90pct_70min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-endurance_steady_68pct_80min"
+     }
+    ],
+    "tss": 251,
+    "seconds": 15900
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-sweet_spot_3x10min-3min_88pct_61min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-threshold_3x10min-5min_95pct_65min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-sweet_spot_3x15min-5min_90pct_75min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-endurance_steady_68pct_85min"
+     }
+    ],
+    "tss": 273,
+    "seconds": 16530
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-endurance_steady_65pct_40min_v2"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-endurance_1x3min_85pct_42min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-endurance_steady_65pct_50min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-endurance_steady_65pct_60min"
+     }
+    ],
+    "tss": 120,
+    "seconds": 11530
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-sweet_spot_2x20min-5min_90pct_65min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-threshold_4x8min-5min_95pct_70min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-sweet_spot_4x12min-3min_90pct_73min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-endurance_steady_68pct_95min"
+     }
+    ],
+    "tss": 294,
+    "seconds": 17700
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-sweet_spot_2x20min-5min_90pct_70min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-threshold_3x12min-5min_95pct_70min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-sweet_spot_3x18min-4min_90pct_80min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-endurance_steady_65pct_105min_v4"
+     }
+    ],
+    "tss": 307,
+    "seconds": 18360
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-sweet_spot_2x25min-5min_90pct_75min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-threshold_10x3min-1min_105pct_74min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-sweet_spot_2x30min-5min_90pct_85min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-endurance_steady_65pct_105min"
+     }
+    ],
+    "tss": 336,
+    "seconds": 19500
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-endurance_steady_70pct_50min_v2"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-endurance_steady_65pct_45min_v2"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-endurance_steady_66pct_60min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-endurance_steady_61pct_85min"
+     }
+    ],
+    "tss": 147,
+    "seconds": 13450
+   }
+  ]
+ },
+ {
+  "id": "threshold-vo2-8",
+  "name": "Threshold & VO2 Build",
+  "description": "Eight weeks of harder intervals for riders with a solid base. Four rides a week: VO2max, threshold, over-unders and an endurance ride. Expect to be tired: easier week every fourth week.",
+  "level": "advanced",
+  "focus": "Threshold and VO2max",
+  "daysPerWeek": 4,
+  "weeks": [
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-vo2max_3x2min-2min_111pct_55min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-threshold_3x10min-5min_95pct_65min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-over_under_7x4min_88pct_60min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-endurance_2x8min-5min_80pct_90min"
+     }
+    ],
+    "tss": 258,
+    "seconds": 15900
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-vo2max_5x3x40s_109pct_60min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-threshold_3x12min-5min_95pct_70min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-over_under_4x3min_92pct_65min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-endurance_steady_68pct_95min_v2"
+     }
+    ],
+    "tss": 276,
+    "seconds": 16785
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-vo2_short_3x13x30s-15s_116pct_60min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-threshold_3x10min-5min_100pct_70min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-over_under_2x3x2min_85pct_66min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-endurance_6x45s-1min_85pct_100min"
+     }
+    ],
+    "tss": 293,
+    "seconds": 17365
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-endurance_steady_65pct_40min_v2"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-endurance_steady_65pct_45min_v2"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-endurance_steady_65pct_45min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-endurance_steady_68pct_70min"
+     }
+    ],
+    "tss": 130,
+    "seconds": 12000
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-vo2max_1x30min_85pct_60min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-threshold_10x3min-1min_105pct_74min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-over_under_6x2min_99pct_70min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-endurance_steady_68pct_110min_v2"
+     }
+    ],
+    "tss": 319,
+    "seconds": 18540
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-vo2_short_29x30s-30s_120pct_66min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-threshold_3x12min-5min_100pct_75min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-over_under_3x2min_110pct_70min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-endurance_3x6min-5min_80pct_120min"
+     }
+    ],
+    "tss": 339,
+    "seconds": 19170
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-vo2max_4x5min-5min_112pct_70min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-threshold_2x25min-5min_95pct_80min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-over_under_2x6x3min_90pct_75min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-endurance_steady_68pct_120min"
+     }
+    ],
+    "tss": 353,
+    "seconds": 20010
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-endurance_steady_60pct_45min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-endurance_steady_66pct_60min"
+     },
+     {
+      "dow": 5,
+      "workoutId": "lib-endurance_steady_63pct_60min_v2"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-endurance_steady_65pct_85min"
+     }
+    ],
+    "tss": 155,
+    "seconds": 14590
+   }
+  ]
+ },
+ {
+  "id": "short-sharp-6",
+  "name": "Short & Sharp",
+  "description": "Six weeks of three rides under an hour for very busy weeks: tempo, VO2max and sweet spot. An easier fourth week.",
+  "level": "intermediate",
+  "focus": "Time-crunched fitness",
+  "daysPerWeek": 3,
+  "weeks": [
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-vo2max_ladder4_108pct_40min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-sweet_spot_4x2min_90pct_47min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-tempo_progression_2x3min-1min_80pct_50min"
+     }
+    ],
+    "tss": 135,
+    "seconds": 8160
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-vo2_short_4x1min-1min_115pct_46min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-sweetspot_10x3min-1min_90pct_51min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-tempo_1x35min_84pct_55min"
+     }
+    ],
+    "tss": 155,
+    "seconds": 8930
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-vo2_short_3x9x30s-15s_113pct_46min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-sweet_spot_2x15min-5min_90pct_55min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-tempo_progression_6x5min_76pct_57min"
+     }
+    ],
+    "tss": 163,
+    "seconds": 9150
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-endurance_steady_64pct_30min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-endurance_steady_65pct_35min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-tempo_1x20min_84pct_40min"
+     }
+    ],
+    "tss": 77,
+    "seconds": 6300
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-vo2max_ladder5_108pct_50min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-sweet_spot_3x12min-3min_90pct_58min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-tempo_progression_4x8min-3min_76pct_60min"
+     }
+    ],
+    "tss": 181,
+    "seconds": 9900
+   },
+   {
+    "days": [
+     {
+      "dow": 1,
+      "workoutId": "lib-vo2max_2x3min-3min_110pct_49min"
+     },
+     {
+      "dow": 3,
+      "workoutId": "lib-sweet_spot_2x20min-3min_90pct_60min"
+     },
+     {
+      "dow": 6,
+      "workoutId": "lib-tempo_1x2885s_82pct_60min"
+     }
+    ],
+    "tss": 189,
+    "seconds": 9960
+   }
+  ]
+ }
+]

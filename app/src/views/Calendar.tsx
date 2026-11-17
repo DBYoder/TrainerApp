@@ -21,8 +21,8 @@ export function Calendar() {
     setMonth(d.getMonth());
   };
   const dayTss = (iso: string) =>
-    (mine[iso] ?? []).reduce((sum, id) => {
-      const w = byId.get(id);
+    (mine[iso] ?? []).reduce((sum, it) => {
+      const w = byId.get(it.workoutId);
       return sum + (w ? metricsOf(w).tss : 0);
     }, 0);
   const selectedList = mine[selected] ?? [];
@@ -47,7 +47,7 @@ export function Calendar() {
                 onClick={() => setSelected(iso)}
               >
                 <span className="num">{d.getDate()}</span>
-                {items.slice(0, 2).map((id, i) => <span key={i} className="chip">{byId.get(id)?.name ?? '?'}</span>)}
+                {items.slice(0, 2).map((it) => <span key={it.id} className="chip">{byId.get(it.workoutId)?.name ?? '?'}</span>)}
                 {items.length > 2 && <span className="chip more">+{items.length - 2}</span>}
                 {items.length > 0 && <span className="tss">TSS {Math.round(dayTss(iso))}</span>}
               </button>
@@ -59,16 +59,17 @@ export function Calendar() {
         <h2>{new Date(`${selected}T00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</h2>
         {selectedList.length === 0 && <p className="muted">Nothing scheduled for {profile.name}.</p>}
         <ul className="list">
-          {selectedList.map((id, i) => {
+          {selectedList.map((it) => {
+            const id = it.workoutId;
             const w = byId.get(id);
             const m = w ? metricsOf(w) : null;
             return (
-              <li key={i} className="card">
+              <li key={it.id} className="card">
                 <strong>{w?.name ?? 'Missing workout'}</strong>
                 {m && <span className="muted">{formatDuration(m.durationSec)} · TSS {Math.round(m.tss)}</span>}
                 <div className="row">
                   {w && <button className="primary" onClick={() => startRide(id)}>Ride</button>}
-                  <button className="danger" onClick={() => unscheduleWorkout(selected, i)}>Remove</button>
+                  <button className="danger" onClick={() => unscheduleWorkout(selected, it.id)}>Remove</button>
                 </div>
               </li>
             );
