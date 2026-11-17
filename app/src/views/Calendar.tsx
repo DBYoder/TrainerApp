@@ -8,7 +8,7 @@ export function Calendar() {
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
   const [selected, setSelected] = useState(todayIso());
-  const { schedule, activeId, unscheduleWorkout, startRide, setView, rides } = useStore();
+  const { schedule, activeId, unscheduleWorkout, startRide, setView, rides, moveScheduled } = useStore();
   const doneItems = new Set((rides[activeId] ?? []).map((r) => r.scheduledItemId).filter(Boolean));
   const profile = useActiveProfile();
   const workouts = useWorkouts();
@@ -70,6 +70,7 @@ export function Calendar() {
                 {m && <span className="muted">{formatDuration(m.durationSec)} · TSS {Math.round(m.tss)}</span>}
                 <div className="row">
                   {w && <button className="primary" onClick={() => startRide(id, it.id)}>{doneItems.has(it.id) ? 'Ride again' : 'Ride'}</button>}
+                  <span className="muted">Move to</span><input type="date" aria-label="Move to date" value="" onChange={(e) => { if (e.target.value) { moveScheduled(it.id, e.target.value); setSelected(e.target.value); } }} title="Move to another day" />
                   <button className="danger" onClick={() => unscheduleWorkout(selected, it.id)}>Remove</button>
                 </div>
               </li>

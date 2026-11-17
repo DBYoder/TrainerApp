@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import plansData from '../data/plans.json';
-import { addDays, dowOf, expandPlan, nextMonday, planEnd } from '../core/plan';
+import { dowOf, expandPlan, nextMonday, planEnd, startForFinish } from '../core/plan';
 import type { Plan } from '../core/plan';
 import { formatDuration } from '../core/workout';
 import { useActiveProfile, useStore, useWorkouts } from '../store';
@@ -17,12 +17,16 @@ export function Plans() {
   const { plans, activeId, schedule, applyPlan, removePlanInstance, setView } = useStore();
   const byId = useMemo(() => new Map(workouts.map((w) => [w.id, w])), [workouts]);
   const [selectedId, setSelectedId] = useState(PLANS[0].id);
-  const [start, setStart] = useState(nextMonday(todayIso()));
+  const [mode, setMode] = useState<'start' | 'finish'>('start');
+  const [startInput, setStartInput] = useState(nextMonday(todayIso()));
+  const [eventDate, setEventDate] = useState('');
   const plan = PLANS.find((p) => p.id === selectedId) ?? PLANS[0];
   const instances = plans[activeId] ?? [];
   const mine = schedule[activeId] ?? {};
 
-  const monday = dowOf(start) === 0;
+  const start = mode === 'finish' ? (eventDate ? startForFinish(plan, eventDate) : '') : startInput;
+  const setStart = setStartInput;
+  const monday = !!start && dowOf(start) === 0;
   const clashes = monday
     ? expandPlan(plan, start).filter((e) => (mine[e.date] ?? []).length > 0).length
     : 0;
@@ -85,21 +89,29 @@ export function Plans() {
         <p className="muted">Weekly TSS (training stress score), at any FTP.</p>
 
         <div className="row">
-          <label className="inline">
-            Start (a Monday)
-            <input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-          </label>
-          {!monday && start && (
-            <button onClick={() => setStart(nextMonday(start))}>Use {fmtDate(nextMonday(start))}</button>
+          <select value={mode} onChange={(e) => setMode(e.target.value as 'start' | 'finish')} aria-label="Scheduling mode">
+            <option value="start">Start on a Monday</option>
+            <option value="finish">Finish by an event date</option>
+          </select>
+          {mode === 'start' ? (
+            <>
+              <input type="date" value={startInput} onChange={(e) => setStart(e.target.value)} aria-label="Start date" />
+              {!monday && startInput && <button onClick={() => setStart(nextMonday(startInput))}>Use {fmtDate(nextMonday(startInput))}</button>}
+            </>
+          ) : (
+            <input type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} aria-label="Event date" />
           )}
         </div>
+        {mode === 'finish' && start && start < todayIso() && (
+          <p className="muted err">That date is too soon for a {plan.weeks.length}-week plan: it would have started {fmtDate(start)}.</p>
+        )}
         {monday && (
           <p className="muted">
             Runs {fmtDate(start)} to {fmtDate(planEnd(plan, start))}.
             {clashes > 0 && ` ${clashes} day${clashes > 1 ? 's' : ''} already have workouts; plan rides will be added alongside.`}
           </p>
         )}
-        <button className="primary" disabled={!monday}
+        <button className="primary" disabled={!monday || start < todayIso()}
           onClick={() => { applyPlan(plan, start); setView('calendar'); }}>
           Add to {profile.name}'s calendar
         </button>

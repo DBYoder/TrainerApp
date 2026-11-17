@@ -104,6 +104,22 @@ export class LocalStorageRepository implements Repository {
       }
     });
   }
+  moveScheduled(profileId: string, itemId: string, date: string) {
+    return this.edit((s) => {
+      const days = s.schedule[profileId] ?? {};
+      let moved: ScheduledItem | undefined;
+      for (const d of Object.keys(days)) {
+        const hit = days[d].find((i) => i.id === itemId);
+        if (hit) {
+          moved = hit;
+          days[d] = days[d].filter((i) => i.id !== itemId);
+          if (!days[d].length) delete days[d];
+        }
+      }
+      if (moved) (days[date] ??= []).push(moved);
+      s.schedule[profileId] = days;
+    });
+  }
   addPlan(profileId: string, instance: PlanInstance, items: DatedItem[]) {
     return this.edit((s) => {
       (s.plans[profileId] ??= []).push(instance);

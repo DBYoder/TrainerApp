@@ -4,7 +4,7 @@ import { RideChart } from '../components/RideChart';
 import { encodeFit } from '../core/fit';
 import { computeRideStats } from '../core/ride';
 import type { Ride as RideRecord, RideData } from '../core/ride';
-import { flatten, formatDuration, powerAt, segmentIndexAt, totalSeconds } from '../core/workout';
+import { flatten, formatDuration, powerAt, segmentInfoAt, totalSeconds } from '../core/workout';
 import { newId, useActiveProfile, useStore, useWorkouts } from '../store';
 import { DevicePanel } from '../components/DevicePanel';
 import { MockTrainer } from '../trainer/mock';
@@ -12,8 +12,6 @@ import type { ShiftDirection, TrainerClient, TrainerSample } from '../trainer/ty
 import { DeviceClient } from '../trainer/ws';
 import { downloadFile, safeName } from '../util/download';
 
-/** Each shift click changes the target by this fraction (ERG intensity offset). */
-const SHIFT_STEP = 0.02;
 /** Rides shorter than this are not worth keeping. */
 const MIN_SAVE_SEC = 60;
 
@@ -28,6 +26,10 @@ export function Ride() {
   const [deviceClient, setDeviceClient] = useState<DeviceClient | null>(null);
   const [deviceError, setDeviceError] = useState('');
   const hasDeviceService = !!window.cadence?.device;
+  /** Each shift click changes the ERG target by this fraction of FTP (per-rider setting). */
+  const shiftStep = profile.shiftStep ?? 0.02;
+  const shiftStepRef = useRef(shiftStep);
+  shiftStepRef.current = shiftStep;
   const [phase, setPhase] = useState<Phase>('idle');
   const [elapsed, setElapsed] = useState(0);
   const [offset, setOffset] = useState(0);
@@ -48,7 +50,8 @@ export function Ride() {
   const targetW = basePower === null ? 0 : Math.round(profile.ftp * Math.max(0.1, basePower + offset));
   const targetRef = useRef(0);
   targetRef.current = targetW;
-  const idx = segmentIndexAt(segs, elapsed);
+  const info = segmentInfoAt(segs, elapsed);
+  const idx = info?.index ?? -1;
   const done = total > 0 && elapsed >= total;
 
   // Pick the trainer: a simulation, or the Python device service (real hardware).
@@ -63,7 +66,7 @@ export function Ride() {
       t = c;
       trainerRef.current = c;
       offs.push(c.onSample((x) => { lastSample.current = x; setSample(x); }));
-      offs.push(c.onShift((d: ShiftDirection) => setOffset((o) => Math.round((o + d * SHIFT_STEP) * 100) / 100)));
+      offs.push(c.onShift((d: ShiftDirection) => setOffset((o) => Math.round((o + d * shiftStepRef.current) * 1000) / 1000)));
     };
     if (source === 'sim') {
       const m = new MockTrainer();
@@ -213,8 +216,13 @@ export function Ride() {
         <Stat label="Power" value={sample ? `${sample.powerW}` : '–'} unit="W" big />
         <Stat label="Cadence" value={sample ? `${sample.cadenceRpm}` : '–'} unit="rpm" />
         <Stat label="Elapsed" value={formatDuration(elapsed)} unit={`/ ${formatDuration(total)}`} />
-        <Stat label="Interval" value={idx >= 0 ? (segs[idx].label ?? 'Block') : 'Done'} unit="" />
-        <Stat label="Shift offset" value={`${offset >= 0 ? '+' : ''}${Math.round(offset * 100)}`} unit="% FTP" />
+        <Stat label="Interval" value={idx >= 0 ? (segs[idx].label ?? 'Block') : 'Done'} unit={info ? `${formatDuration(info.remainingSec)} left` : ''} />
+        <Stat
+          label="Next"
+          value={info?.next ? `${Math.round(profile.ftp * Math.max(0.1, (info.next.from + info.next.to) / 2 + offset))} W` : '–'}
+          unit={info?.next ? `${info.next.label ?? 'Block'} · ${formatDuration(info.next.durationSec)}` : ''}
+        />
+        <Stat label="Shift offset" value={`${offset >= 0 ? '+' : ''}${Math.round(offset * 1000) / 10}`} unit="% FTP" />
       </div>
       <PowerChart
         blocks={workout.blocks}
@@ -233,7 +241,7 @@ export function Ride() {
         <button className="danger" onClick={endRide}>End ride</button>
       </div>
       <p className="muted">
-        {source === 'sim' ? 'Simulated trainer. ' : ''}Each shift click changes the target by {SHIFT_STEP * 100}% FTP.
+        {source === 'sim' ? 'Simulated trainer. ' : ''}Each shift click changes the target by {Math.round(shiftStep * 1000) / 10}% FTP.
       </p>
     </div>
   );

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import plansData from '../data/plans.json';
 import library from '../data/library.json';
-import { addDays, dowOf, expandPlan, nextMonday } from './plan';
+import { addDays, dowOf, expandPlan, nextMonday, planEnd, startForFinish } from './plan';
 import type { Plan } from './plan';
 
 const plans = plansData as unknown as Plan[];
@@ -17,6 +17,21 @@ describe('date helpers', () => {
   it('adds days across month and DST boundaries', () => {
     expect(addDays('2026-11-30', 1)).toBe('2026-12-01');
     expect(addDays('2026-03-07', 2)).toBe('2026-03-09');
+  });
+});
+
+describe('startForFinish', () => {
+  const eight = { weeks: Array(8).fill({}) } as unknown as Plan;
+  it('starts 8 weeks before a Sunday event, on a Monday', () => {
+    const start = startForFinish(eight, '2027-01-17'); // a Sunday
+    expect(dowOf(start)).toBe(0);
+    expect(planEnd(eight, start)).toBe('2027-01-17');
+  });
+  it('finishes on or before a midweek event', () => {
+    const start = startForFinish(eight, '2027-01-20'); // a Wednesday
+    expect(dowOf(start)).toBe(0);
+    expect(planEnd(eight, start) <= '2027-01-20').toBe(true);
+    expect(planEnd(eight, start) > addDays('2027-01-20', -7)).toBe(true);
   });
 });
 

@@ -2,7 +2,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { SqliteRepository } from './sqlite';
+import { DatabaseSync } from 'node:sqlite';
+import { MIGRATIONS, SqliteRepository } from './sqlite';
 import type { Snapshot } from './types';
 import type { Workout } from '../core/workout';
 import type { Ride } from '../core/ride';
@@ -17,7 +18,7 @@ const workout: Workout = { id: 'c-1', name: 'Mine', description: '', tags: ['x']
 describe('SqliteRepository', () => {
   it('starts empty at the latest schema version', async () => {
     const r = mem();
-    expect(r.schemaVersion).toBe(2);
+    expect(r.schemaVersion).toBe(3);
     expect(await r.load()).toEqual({ profiles: [], activeId: '', schedule: {}, plans: {}, custom: {}, rides: {} });
   });
 
@@ -31,11 +32,22 @@ describe('SqliteRepository', () => {
     await r.upsertProfile({ ...rider, ftp: 255 });
     const s = await r.load();
     expect(s.profiles.map((p) => [p.id, p.ftp])).toEqual([['a', 255], ['b', 300]]);
+    expect(s.profiles.map((p) => p.shiftStep)).toEqual([0.02, 0.02]);
+    await r.upsertProfile({ ...rider, shiftStep: 0.05 });
+    expect((await r.load()).profiles[0].shiftStep).toBe(0.05);
     expect(s.profiles[0].weightKg).toBe(62.5);
     expect(s.activeId).toBe('b');
     expect(s.schedule.a['2026-12-01'].map((i) => i.id)).toEqual(['i1', 'i2']);
+    await r.moveScheduled('a', 'i2', '2026-12-05');
+    await r.moveScheduled('b', 'i1', '2099-01-01'); // another rider's id: no effect
+    let moved = await r.load();
+    expect(moved.schedule.a['2026-12-01'].map((i) => i.id)).toEqual(['i1']);
+    expect(moved.schedule.a['2026-12-05'].map((i) => i.id)).toEqual(['i2']);
+    await r.moveScheduled('a', 'i2', '2026-12-01');
     await r.removeScheduled('a', 'i1');
-    expect((await r.load()).schedule.a['2026-12-01'].map((i) => i.id)).toEqual(['i2']);
+    moved = await r.load();
+    expect(moved.schedule.a['2026-12-01'].map((i) => i.id)).toEqual(['i2']);
+    expect(moved.schedule.a['2026-12-05']).toBeUndefined();
   });
 
   it('falls back to the first profile when the active one is missing', async () => {
@@ -150,6 +162,29 @@ describe('SqliteRepository', () => {
     expect((await r.load()).rides.a.map((x) => x.id)).toEqual(['new']);
     await r.deleteProfile('a');
     expect((await r.load()).rides.a).toBeUndefined();
+  });
+
+  it('upgrades an existing v2 database in place without losing data', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cadence-test-'));
+    try {
+      const file = join(dir, 'old.db');
+      const old = new DatabaseSync(file);
+      old.exec('PRAGMA foreign_keys = ON');
+      old.exec(MIGRATIONS[0]);
+      old.exec(MIGRATIONS[1]);
+      old.exec('PRAGMA user_version = 2');
+      old.prepare('INSERT INTO profiles (id, name, ftp, weight_kg) VALUES (?, ?, ?, ?)').run('a', 'Alice', 250, 62.5);
+      old.prepare('INSERT INTO scheduled (id, profile_id, date, workout_id) VALUES (?, ?, ?, ?)').run('i', 'a', '2026-12-01', 'w');
+      old.close();
+      const r = new SqliteRepository(file);
+      open.push(r);
+      expect(r.schemaVersion).toBe(3);
+      const s = await r.load();
+      expect(s.profiles).toEqual([{ id: 'a', name: 'Alice', ftp: 250, weightKg: 62.5, shiftStep: 0.02 }]);
+      expect(s.schedule.a['2026-12-01']).toHaveLength(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('persists to a file, reopens, and refuses a newer schema', async () => {

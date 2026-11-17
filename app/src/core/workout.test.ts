@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeMetrics, flatten, powerAt, totalSeconds, zoneOf } from './workout';
+import { computeMetrics, flatten, powerAt, segmentInfoAt, totalSeconds, zoneOf } from './workout';
 import type { Block } from './workout';
 
 describe('workout math', () => {
@@ -35,5 +35,16 @@ describe('workout math', () => {
     expect(zoneOf(0.5)).toBe(1);
     expect(zoneOf(0.95)).toBe(4);
     expect(zoneOf(1.3)).toBe(6);
+  });
+
+  it('reports time left in the current segment and what is next', () => {
+    const segs = flatten(blocks);
+    expect(segmentInfoAt(segs, 0)).toMatchObject({ index: 0, remainingSec: 600 });
+    const info = segmentInfoAt(segs, 650)!;
+    expect(info.index).toBe(1);
+    expect(info.remainingSec).toBe(250);
+    expect(info.next).toMatchObject({ durationSec: 120, from: 0.5 });
+    expect(segmentInfoAt(segs, totalSeconds(blocks) - 1)!.next).toBeNull();
+    expect(segmentInfoAt(segs, totalSeconds(blocks))).toBeNull();
   });
 });

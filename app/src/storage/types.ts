@@ -6,6 +6,8 @@ export interface Profile {
   name: string;
   ftp: number;
   weightKg: number;
+  /** ERG intensity change per shift click, as a fraction of FTP (default 0.02). */
+  shiftStep?: number;
 }
 
 export interface ScheduledItem {
@@ -53,6 +55,7 @@ export interface Repository {
   setActive(id: string): Promise<void>;
   addScheduled(profileId: string, date: string, item: ScheduledItem): Promise<void>;
   removeScheduled(profileId: string, itemId: string): Promise<void>;
+  moveScheduled(profileId: string, itemId: string, date: string): Promise<void>;
   /** Adds a plan instance and its scheduled items atomically. */
   addPlan(profileId: string, instance: PlanInstance, items: DatedItem[]): Promise<void>;
   /** Removes the instance and every scheduled item that came from it. */
@@ -67,7 +70,7 @@ export interface Repository {
 }
 
 export const REPOSITORY_METHODS = [
-  'load', 'upsertProfile', 'deleteProfile', 'setActive', 'addScheduled', 'removeScheduled',
+  'load', 'upsertProfile', 'deleteProfile', 'setActive', 'addScheduled', 'removeScheduled', 'moveScheduled',
   'addPlan', 'removePlan', 'saveCustomWorkout', 'deleteCustomWorkout', 'saveRide', 'getRide', 'deleteRide', 'importSnapshot',
 ] as const satisfies ReadonlyArray<keyof Repository>;
 

@@ -83,13 +83,21 @@ Two processes, one installer:
 Everything below runs and is tested without hardware unless noted.
 
 - `device/`: FTMS client, button edge detection, `spike.py` (milestone 0), and the **device service**: a local WebSocket server (`python -m cadence_device.service --token T --backend sim|ble`) with a simulated backend (tested) and a BLE backend (**written from the spike code, untested on hardware**). 13 pytest tests.
-- `app/`: Electron + React + TypeScript, 32 vitest tests. Riders, library (3,695 Domestique workouts; search/filter/sort; import and export `.zwo`), builder, calendar, 4 fixed training plans, ride screen with **recording** (1 Hz, wall-clock timing), ride summary (avg/normalized power, IF, TSS), **history**, **`.fit` export** (validated with an independent FIT decoder), completion marks on the calendar, **SQLite storage** (schema v2), and a **device panel** (scan, pick trainer and controller halves, connect) that drives the app through the device service.
-- Verified in real Electron under a virtual display: persistence across restarts, device service spawn, scan, connect, ERG target following, shift events, service cleanup on quit, and a packaged Linux build.
-- Windows installer: `npm run dist:win` (electron-builder, NSIS) bundles the PyInstaller `cadence-device.exe` as a resource; `.github/workflows/ci.yml` builds both on `windows-latest`. **Never built on Windows**, since it was developed on Linux.
-- Run: `cd app && npm install && npm run dev` (browser, simulated trainer) or `npm run electron` (desktop; starts the device service in simulated mode). Set `CADENCE_DEVICE_BACKEND=ble` to use real hardware once milestone 0 passes.
+- `app/`: Electron + React + TypeScript, 41 vitest tests plus two end-to-end scripts (`app/e2e/`: browser, and real Electron with the simulated device service).
+  - Riders with FTP, weight, **shift step** (% FTP per click) and a power-zones table.
+  - Library (3,695 Domestique workouts; search, filter, sort; `.zwo` import and export), builder, calendar (schedule, **move to another day**, completion marks).
+  - 4 fixed training plans, applied by start Monday or **finish-by event date**; removable as a unit.
+  - Ride screen: recording (1 Hz, wall-clock timing), **interval countdown and next-interval preview**, shift offset, device panel (scan, pick trainer and controller halves, connect).
+  - History: ride list, summary stats, **fitness / fatigue / form chart** (projects forward from your schedule), **FTP estimates** from test rides with a one-click "Set FTP", `.fit` export.
+  - **Backup and restore** of all data as one JSON file.
+  - SQLite storage (schema v3, upgrade path tested from v2).
+- Verified in real Electron under a virtual display: persistence across restarts, per-rider separation, device service spawn/scan/connect/ERG/shift, service cleanup on quit, packaged Linux build.
+- Windows installer: `npm run dist:win` (electron-builder, NSIS) bundles the PyInstaller `cadence-device.exe`; `.github/workflows/ci.yml` builds both on `windows-latest`. **Never built on Windows.**
+- Run: `cd app && npm install && npm run dev` (browser, simulated trainer) or `npm run electron` (desktop; starts the device service in simulated mode). `CADENCE_DEVICE_BACKEND=ble` uses real hardware once milestone 0 passes.
+- E2E: `npm run build && npm run build:electron`, then `NODE_PATH=$(npm root -g) node e2e/browser.cjs` and `xvfb-run -a node e2e/electron.cjs` (Playwright with Chromium on the path).
 
 ## Remaining
 1. Run milestone 0 on your Windows PC (`device/README.md`) and fix whatever it shows.
-2. Switch the ride screen to the real backend; check ERG hold, shift latency, and reconnection.
+2. Ride on the real backend: ERG hold, shift latency, reconnection, what happens if the trainer drops mid-ride.
 3. First Windows installer build and install test (SmartScreen warning expected; decide on code signing).
-4. Optional: Strava upload, per-profile gearing and shift step, simulation (grade) mode, auto-update.
+4. Optional: Strava upload (needs your Strava API app credentials), simulation (grade) mode with virtual gears, auto-update, running the e2e scripts in CI.

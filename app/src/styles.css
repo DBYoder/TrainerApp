@@ -78,3 +78,9 @@ label.inline { display: flex; flex-direction: row; align-items: center; gap: 8px
 .done-mark { color: var(--z3); font-weight: 700; }
 .file-btn { cursor: pointer; border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; background: var(--panel); }
 .err { color: var(--danger); }
+.line-ctl { stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.line-atl { stroke: var(--z6); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.line-tsb { stroke: var(--z3); stroke-width: 2; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.projection { fill: var(--muted); opacity: .12; }
+.legend .key { display: inline-block; width: 14px; height: 3px; margin: 0 4px 3px 10px; }
+.legend .key.ctl { background: var(--accent); } .legend .key.atl { background: var(--z6); } .legend .key.tsb { background: var(--z3); }

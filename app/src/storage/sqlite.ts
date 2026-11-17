@@ -8,7 +8,7 @@ import type { Workout } from '../core/workout';
 import type { DatedItem, PlanInstance, Profile, Repository, ScheduledItem, Snapshot } from './types';
 
 /** Ordered migrations. Index + 1 is the schema version stored in PRAGMA user_version. */
-const MIGRATIONS: string[] = [
+export const MIGRATIONS: string[] = [
   `
   CREATE TABLE profiles (
     id TEXT PRIMARY KEY,
@@ -52,6 +52,9 @@ const MIGRATIONS: string[] = [
     data TEXT NOT NULL
   );
   CREATE INDEX rides_profile_started ON rides(profile_id, started_at);
+  `,
+  `
+  ALTER TABLE profiles ADD COLUMN shift_step REAL NOT NULL DEFAULT 0.02;
   `,
 ];
 
@@ -101,10 +104,10 @@ export class SqliteRepository implements Repository {
 
   async load(): Promise<Snapshot> {
     const s: Snapshot = { profiles: [], activeId: '', schedule: {}, plans: {}, custom: {}, rides: {} };
-    for (const r of this.db.prepare('SELECT id, name, ftp, weight_kg FROM profiles ORDER BY created_at, rowid').all() as Array<{
-      id: string; name: string; ftp: number; weight_kg: number;
+    for (const r of this.db.prepare('SELECT id, name, ftp, weight_kg, shift_step FROM profiles ORDER BY created_at, rowid').all() as Array<{
+      id: string; name: string; ftp: number; weight_kg: number; shift_step: number;
     }>) {
-      s.profiles.push({ id: r.id, name: r.name, ftp: r.ftp, weightKg: r.weight_kg });
+      s.profiles.push({ id: r.id, name: r.name, ftp: r.ftp, weightKg: r.weight_kg, shiftStep: r.shift_step });
     }
     const active = this.db.prepare("SELECT value FROM kv WHERE key = 'active_profile'").get() as { value: string } | undefined;
     s.activeId = active && s.profiles.some((p) => p.id === active.value) ? active.value : (s.profiles[0]?.id ?? '');
@@ -137,10 +140,10 @@ export class SqliteRepository implements Repository {
   async upsertProfile(p: Profile): Promise<void> {
     this.db
       .prepare(
-        `INSERT INTO profiles (id, name, ftp, weight_kg) VALUES (?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET name = excluded.name, ftp = excluded.ftp, weight_kg = excluded.weight_kg`,
+        `INSERT INTO profiles (id, name, ftp, weight_kg, shift_step) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET name = excluded.name, ftp = excluded.ftp, weight_kg = excluded.weight_kg, shift_step = excluded.shift_step`,
       )
-      .run(p.id, p.name, Math.round(p.ftp), p.weightKg);
+      .run(p.id, p.name, Math.round(p.ftp), p.weightKg, p.shiftStep ?? 0.02);
   }
 
   async deleteProfile(id: string): Promise<void> {
@@ -165,6 +168,10 @@ export class SqliteRepository implements Repository {
 
   async removeScheduled(profileId: string, itemId: string): Promise<void> {
     this.db.prepare('DELETE FROM scheduled WHERE id = ? AND profile_id = ?').run(itemId, profileId);
+  }
+
+  async moveScheduled(profileId: string, itemId: string, date: string): Promise<void> {
+    this.db.prepare('UPDATE scheduled SET date = ? WHERE id = ? AND profile_id = ?').run(date, itemId, profileId);
   }
 
   async addPlan(profileId: string, instance: PlanInstance, items: DatedItem[]): Promise<void> {
@@ -220,7 +227,7 @@ export class SqliteRepository implements Repository {
     this.tx(() => {
       for (const t of ['rides', 'scheduled', 'plan_instances', 'custom_workouts', 'profiles', 'kv']) this.db.exec(`DELETE FROM ${t}`);
       for (const p of s.profiles) {
-        this.db.prepare('INSERT INTO profiles (id, name, ftp, weight_kg) VALUES (?, ?, ?, ?)').run(p.id, p.name, Math.round(p.ftp), p.weightKg);
+        this.db.prepare('INSERT INTO profiles (id, name, ftp, weight_kg, shift_step) VALUES (?, ?, ?, ?, ?)').run(p.id, p.name, Math.round(p.ftp), p.weightKg, p.shiftStep ?? 0.02);
       }
       const ids = new Set(s.profiles.map((p) => p.id));
       for (const [pid, list] of Object.entries(s.plans)) {

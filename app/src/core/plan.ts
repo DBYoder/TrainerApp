@@ -68,3 +68,13 @@ export function expandPlan(plan: Plan, startMonday: string): PlannedEntry[] {
 export function planEnd(plan: Plan, startMonday: string): string {
   return addDays(startMonday, plan.weeks.length * 7 - 1);
 }
+
+/**
+ * The Monday to start on so the plan finishes on or before `event` (its last day is a
+ * Sunday, so an event midweek leaves the plan ending the Sunday before it).
+ */
+export function startForFinish(plan: Plan, event: string): string {
+  const earliest = addDays(event, -(plan.weeks.length * 7 - 1));
+  const dow = dowOf(earliest);
+  return dow === 0 ? earliest : addDays(earliest, -dow);
+}

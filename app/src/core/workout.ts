@@ -137,3 +137,20 @@ export function zoneOf(power: number): number {
 export function metricsOf(w: Workout): Metrics {
   return w.metrics ?? computeMetrics(w.blocks);
 }
+
+export interface SegmentInfo {
+  index: number;
+  remainingSec: number;
+  next: Segment | null;
+}
+
+/** Which segment is active at time t, how long is left in it, and what follows. */
+export function segmentInfoAt(segments: Segment[], t: number): SegmentInfo | null {
+  let start = 0;
+  for (let i = 0; i < segments.length; i++) {
+    const end = start + segments[i].durationSec;
+    if (t < end) return { index: i, remainingSec: Math.ceil(end - t), next: segments[i + 1] ?? null };
+    start = end;
+  }
+  return null;
+}

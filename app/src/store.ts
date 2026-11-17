@@ -5,6 +5,8 @@ import type { Plan } from './core/plan';
 import type { Ride, RideSummary } from './core/ride';
 import type { Workout } from './core/workout';
 import { SEED_WORKOUTS } from './data/seed';
+import { makeBackup, parseBackup, restoreBackup } from './storage/backup';
+import type { Backup } from './storage/backup';
 import { createRepository, markLegacyMigrated, readLegacyForMigration } from './storage';
 import type { PlanInstance, Profile, Repository, ScheduledItem, Snapshot } from './storage/types';
 
@@ -23,6 +25,8 @@ interface State extends Snapshot {
   library: Workout[] | null;
   hydrate: () => Promise<void>;
   dismissError: () => void;
+  exportBackup: () => Promise<Backup>;
+  restoreFromBackup: (text: string) => Promise<void>;
   setLibrary: (w: Workout[]) => void;
   setView: (v: View) => void;
   setActive: (id: string) => void;
@@ -31,6 +35,7 @@ interface State extends Snapshot {
   removeProfile: (id: string) => void;
   scheduleWorkout: (date: string, workoutId: string) => void;
   unscheduleWorkout: (date: string, itemId: string) => void;
+  moveScheduled: (itemId: string, toDate: string) => void;
   applyPlan: (plan: Plan, startMonday: string) => void;
   removePlanInstance: (instanceId: string) => void;
   saveWorkout: (w: Workout) => void;
@@ -97,6 +102,15 @@ export const useStore = create<State>((set, get) => {
       }
     },
     dismissError: () => set({ error: null }),
+    exportBackup: () => makeBackup(getRepo()),
+    restoreFromBackup: async (text) => {
+      const backup = parseBackup(text); // throws a readable error for bad files
+      const r = getRepo();
+      await restoreBackup(r, backup);
+      const snap = await r.load();
+      if (snap.activeId) await r.setActive(snap.activeId);
+      set({ ...snap, editing: null, rideWorkoutId: null, rideScheduledItemId: null });
+    },
     setLibrary: (library) => set({ library }),
     setView: (view) => set({ view }),
 
@@ -156,6 +170,25 @@ export const useStore = create<State>((set, get) => {
           return { schedule: { ...s.schedule, [pid]: mine } };
         },
         (r) => r.removeScheduled(pid, itemId),
+      );
+    },
+    moveScheduled: (itemId, toDate) => {
+      const pid = get().activeId;
+      run(
+        (s) => {
+          const mine: Record<string, ScheduledItem[]> = {};
+          let moved: ScheduledItem | undefined;
+          for (const [date, items] of Object.entries(s.schedule[pid] ?? {})) {
+            const keep = items.filter((it) => {
+              if (it.id === itemId) { moved = it; return false; }
+              return true;
+            });
+            if (keep.length) mine[date] = keep;
+          }
+          if (moved) mine[toDate] = [...(mine[toDate] ?? []), moved];
+          return { schedule: { ...s.schedule, [pid]: mine } };
+        },
+        (r) => r.moveScheduled(pid, itemId, toDate),
       );
     },
     applyPlan: (plan, startMonday) => {
