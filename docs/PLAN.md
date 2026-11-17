@@ -78,3 +78,8 @@ Two processes, one installer:
 - Do rider profiles need passwords, or are they simple pickers?
 - Confirm the Domestique license before bundling its workouts.
 - Is shift-as-intensity-offset acceptable in ERG, or do you want gears to feel like Zwift in all modes?
+
+## Status (2026-11-17)
+- `device/`: FTMS client (encoding/decoding tested), button edge detection, and `spike.py` for milestone 0. **Not yet run on hardware.**
+- `app/`: Electron + React + TypeScript shell with profiles, library (6 placeholder workouts), builder, calendar scheduling, and a ride screen driven by a simulated trainer (shift = +/-2% FTP offset, arrow keys simulate shifts). Data persists in localStorage for now; SQLite and the WebSocket link to the device service are next.
+- Run the UI: `cd app && npm install && npm run dev` (browser), `npm run build && npm run electron` (desktop).

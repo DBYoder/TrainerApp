@@ -1,0 +1,46 @@
+import { Builder } from './views/Builder';
+import { Calendar } from './views/Calendar';
+import { Library } from './views/Library';
+import { Profiles } from './views/Profiles';
+import { Ride } from './views/Ride';
+import { useActiveProfile, useStore } from './store';
+import type { View } from './store';
+
+const NAV: Array<[View, string]> = [
+  ['calendar', 'Calendar'],
+  ['library', 'Library'],
+  ['builder', 'Builder'],
+  ['ride', 'Ride'],
+  ['profiles', 'Riders'],
+];
+
+export function App() {
+  const { view, setView, profiles, activeId, setActive, editing } = useStore();
+  const profile = useActiveProfile();
+  return (
+    <div className="app">
+      <header className="top">
+        <span className="brand">Cadence</span>
+        <nav>
+          {NAV.map(([v, label]) => (
+            <button key={v} className={view === v ? 'tab active' : 'tab'} onClick={() => setView(v)}>{label}</button>
+          ))}
+        </nav>
+        <div className="who">
+          <select value={activeId} onChange={(e) => setActive(e.target.value)} aria-label="Active rider">
+            {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <span className="muted">{profile.ftp} W</span>
+        </div>
+      </header>
+      <main>
+        {view === 'calendar' && <Calendar />}
+        {view === 'library' && <Library />}
+        {/* key resets the builder when switching workouts or riders */}
+        {view === 'builder' && <Builder key={`${activeId}-${editing?.id ?? 'new'}`} />}
+        {view === 'ride' && <Ride key={activeId} />}
+        {view === 'profiles' && <Profiles />}
+      </main>
+    </div>
+  );
+}
