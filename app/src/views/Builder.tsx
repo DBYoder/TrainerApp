@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { PowerChart } from '../components/PowerChart';
 import { computeMetrics, formatDuration } from '../core/workout';
+import { toZwo } from '../core/zwo';
+import { downloadFile, safeName } from '../util/download';
 import type { Block, Workout } from '../core/workout';
 import { newId, useActiveProfile, useStore } from '../store';
 
@@ -38,6 +40,7 @@ export function Builder() {
           onClick={() => { saveWorkout(w); setSaved(true); }}>
           {saved ? 'Saved' : 'Save'}
         </button>
+        <button disabled={w.blocks.length === 0} onClick={() => downloadFile(`${safeName(w.name)}.zwo`, toZwo(w), 'application/xml')}>Export .zwo</button>
         <button onClick={() => setView('library')}>Library</button>
       </div>
       <textarea className="desc" placeholder="Description" value={w.description}

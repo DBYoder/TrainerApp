@@ -126,3 +126,29 @@ export function compact(blocks: Block[]): Block[] {
   }
   return out;
 }
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const f = (n: number) => String(Math.round(n * 1000) / 1000);
+
+/** Serialise a workout as Zwift `.zwo` (readable by Zwift, TrainerRoad-style apps and parseZwo). */
+export function toZwo(w: { name: string; description: string; blocks: Block[] }, author = 'Cadence'): string {
+  const lines = w.blocks.map((b) => {
+    if (b.kind === 'steady') return `    <SteadyState Duration="${b.durationSec}" Power="${f(b.power)}"/>`;
+    if (b.kind === 'ramp') {
+      const tag = b.label === 'Warm-up' ? 'Warmup' : b.label === 'Cool-down' ? 'Cooldown' : 'Ramp';
+      return `    <${tag} Duration="${b.durationSec}" PowerLow="${f(b.from)}" PowerHigh="${f(b.to)}"/>`;
+    }
+    return `    <IntervalsT Repeat="${b.reps}" OnDuration="${b.onSec}" OffDuration="${b.offSec}" OnPower="${f(b.onPower)}" OffPower="${f(b.offPower)}"/>`;
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<workout_file>
+  <author>${esc(author)}</author>
+  <name>${esc(w.name)}</name>
+  <description>${esc(w.description)}</description>
+  <sportType>bike</sportType>
+  <workout>
+${lines.join('\n')}
+  </workout>
+</workout_file>
+`;
+}

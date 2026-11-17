@@ -4,6 +4,7 @@ import type { Repository } from './types';
 /** What the Electron preload script exposes on `window.cadence`. */
 export interface CadenceBridge {
   storage: { call(method: string, ...args: unknown[]): Promise<unknown> };
+  device?: { endpoint(): Promise<{ url: string; backend: string } | { error: string }> };
 }
 
 declare global {

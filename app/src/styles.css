@@ -76,3 +76,5 @@ label.inline { display: flex; flex-direction: row; align-items: center; gap: 8px
 .power-line { stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .target-line { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
 .done-mark { color: var(--z3); font-weight: 700; }
+.file-btn { cursor: pointer; border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; background: var(--panel); }
+.err { color: var(--danger); }

@@ -6,8 +6,10 @@ import { computeRideStats } from '../core/ride';
 import type { Ride as RideRecord, RideData } from '../core/ride';
 import { flatten, formatDuration, powerAt, segmentIndexAt, totalSeconds } from '../core/workout';
 import { newId, useActiveProfile, useStore, useWorkouts } from '../store';
+import { DevicePanel } from '../components/DevicePanel';
 import { MockTrainer } from '../trainer/mock';
-import type { TrainerSample } from '../trainer/types';
+import type { ShiftDirection, TrainerClient, TrainerSample } from '../trainer/types';
+import { DeviceClient } from '../trainer/ws';
 import { downloadFile, safeName } from '../util/download';
 
 /** Each shift click changes the target by this fraction (ERG intensity offset). */
@@ -21,7 +23,11 @@ export function Ride() {
   const { rideWorkoutId, rideScheduledItemId, setView, saveRide } = useStore();
   const profile = useActiveProfile();
   const workout = useWorkouts().find((w) => w.id === rideWorkoutId);
-  const trainerRef = useRef<MockTrainer | null>(null);
+  const trainerRef = useRef<TrainerClient | null>(null);
+  const [source, setSource] = useState<'sim' | 'device'>('sim');
+  const [deviceClient, setDeviceClient] = useState<DeviceClient | null>(null);
+  const [deviceError, setDeviceError] = useState('');
+  const hasDeviceService = !!window.cadence?.device;
   const [phase, setPhase] = useState<Phase>('idle');
   const [elapsed, setElapsed] = useState(0);
   const [offset, setOffset] = useState(0);
@@ -45,14 +51,43 @@ export function Ride() {
   const idx = segmentIndexAt(segs, elapsed);
   const done = total > 0 && elapsed >= total;
 
+  // Pick the trainer: a simulation, or the Python device service (real hardware).
   useEffect(() => {
-    const t = new MockTrainer();
-    trainerRef.current = t;
-    void t.connect();
-    const offSample = t.onSample((s) => { lastSample.current = s; setSample(s); });
-    const offShift = t.onShift((d) => setOffset((o) => Math.round((o + d * SHIFT_STEP) * 100) / 100));
-    return () => { offSample(); offShift(); t.disconnect(); };
-  }, []);
+    let cancelled = false;
+    let t: TrainerClient | null = null;
+    const offs: Array<() => void> = [];
+    setSample(null);
+    setDeviceClient(null);
+    setDeviceError('');
+    const attach = (c: TrainerClient) => {
+      t = c;
+      trainerRef.current = c;
+      offs.push(c.onSample((x) => { lastSample.current = x; setSample(x); }));
+      offs.push(c.onShift((d: ShiftDirection) => setOffset((o) => Math.round((o + d * SHIFT_STEP) * 100) / 100)));
+    };
+    if (source === 'sim') {
+      const m = new MockTrainer();
+      attach(m);
+      void m.connect();
+    } else {
+      void (async () => {
+        const ep = await window.cadence!.device!.endpoint();
+        if (cancelled) return;
+        if ('error' in ep) { setDeviceError(ep.error); return; }
+        const c = new DeviceClient(ep.url);
+        try {
+          await c.connect();
+        } catch (e) {
+          if (!cancelled) setDeviceError(String(e));
+          return;
+        }
+        if (cancelled) { c.disconnect(); return; }
+        attach(c);
+        setDeviceClient(c);
+      })();
+    }
+    return () => { cancelled = true; offs.forEach((off) => off()); t?.disconnect(); if (trainerRef.current === t) trainerRef.current = null; };
+  }, [source]);
 
   const finish = useCallback(() => {
     const d = data.current;
@@ -163,8 +198,16 @@ export function Ride() {
     <div className="page">
       <div className="row">
         <h1 className="grow">{workout.name}</h1>
-        <span className="badge">{trainerRef.current?.name ?? 'No trainer'}</span>
+        {hasDeviceService && phase === 'idle' && (
+          <select value={source} onChange={(e) => setSource(e.target.value as 'sim' | 'device')} aria-label="Trainer source">
+            <option value="sim">Simulated trainer</option>
+            <option value="device">Trainer and controller</option>
+          </select>
+        )}
+        <span className="badge">{source === 'sim' ? 'Simulated trainer' : (deviceClient ? deviceClient.name : 'No device link')}</span>
       </div>
+      {source === 'device' && deviceClient && <DevicePanel client={deviceClient} />}
+      {source === 'device' && deviceError && <p role="alert" className="banner">{deviceError}</p>}
       <div className="stats">
         <Stat label="Target" value={`${targetW}`} unit="W" big />
         <Stat label="Power" value={sample ? `${sample.powerW}` : '–'} unit="W" big />
@@ -190,7 +233,7 @@ export function Ride() {
         <button className="danger" onClick={endRide}>End ride</button>
       </div>
       <p className="muted">
-        Simulated trainer. With hardware connected, the Zwift Ride shift buttons adjust the target by {SHIFT_STEP * 100}% FTP per click.
+        {source === 'sim' ? 'Simulated trainer. ' : ''}Each shift click changes the target by {SHIFT_STEP * 100}% FTP.
       </p>
     </div>
   );

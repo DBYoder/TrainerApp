@@ -1,9 +1,75 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
+import { spawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { SqliteRepository } from '../src/storage/sqlite';
 import { REPOSITORY_METHODS } from '../src/storage/types';
 
-// The Python device service will be started from here later.
+type Endpoint = { url: string; backend: string } | { error: string };
+
+let deviceProc: ChildProcess | null = null;
+let endpointPromise: Promise<Endpoint> | null = null;
+
+/** How to launch the Python device service: env override, packaged exe, or dev checkout. */
+function deviceCommand(token: string): { cmd: string; args: string[]; cwd?: string; backend: string } {
+  const backend = process.env.CADENCE_DEVICE_BACKEND ?? (app.isPackaged ? 'ble' : 'sim');
+  const tail = ['--token', token, '--backend', backend];
+  if (process.env.CADENCE_DEVICE_CMD) {
+    const [cmd, ...rest] = JSON.parse(process.env.CADENCE_DEVICE_CMD) as string[];
+    return { cmd, args: [...rest, ...tail], cwd: process.env.CADENCE_DEVICE_CWD, backend };
+  }
+  const packaged = join(process.resourcesPath ?? '', 'device', process.platform === 'win32' ? 'cadence-device.exe' : 'cadence-device');
+  if (app.isPackaged && existsSync(packaged)) return { cmd: packaged, args: tail, backend };
+  const cwd = join(__dirname, '..', '..', 'device');
+  return process.platform === 'win32'
+    ? { cmd: 'py', args: ['-3', '-m', 'cadence_device.service', ...tail], cwd, backend }
+    : { cmd: 'python3', args: ['-m', 'cadence_device.service', ...tail], cwd, backend };
+}
+
+/** Start the device service on first use; the port is announced on its stdout. */
+function ensureDeviceService(): Promise<Endpoint> {
+  endpointPromise ??= new Promise<Endpoint>((resolve) => {
+    const token = randomBytes(24).toString('hex');
+    const { cmd, args, cwd, backend } = deviceCommand(token);
+    let settled = false;
+    const done = (e: Endpoint) => { if (!settled) { settled = true; resolve(e); } };
+    let proc: ChildProcess;
+    try {
+      proc = spawn(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    } catch (e) {
+      return done({ error: `could not start ${cmd}: ${String(e)}` });
+    }
+    deviceProc = proc;
+    let buf = '';
+    let stderr = '';
+    proc.stdout!.on('data', (chunk: Buffer) => {
+      buf += chunk.toString();
+      for (const line of buf.split('\n')) {
+        try {
+          const msg = JSON.parse(line) as { listening?: number };
+          if (msg.listening) done({ url: `ws://127.0.0.1:${msg.listening}/?token=${token}`, backend });
+        } catch { /* not a JSON line */ }
+      }
+    });
+    proc.stderr!.on('data', (c: Buffer) => { stderr = (stderr + c.toString()).slice(-2000); });
+    proc.on('error', (e) => done({ error: `could not start ${cmd}: ${e.message}` }));
+    proc.on('exit', (code) => {
+      deviceProc = null;
+      endpointPromise = null; // allow a retry
+      done({ error: `device service exited (code ${code}). ${stderr.trim().split('\n').slice(-3).join(' ')}` });
+    });
+    setTimeout(() => done({ error: 'device service did not start within 15 s' }), 15_000);
+  });
+  return endpointPromise;
+}
+
+function stopDeviceService(): void {
+  deviceProc?.kill();
+  deviceProc = null;
+  endpointPromise = null;
+}
 
 let repo: SqliteRepository | null = null;
 let win: BrowserWindow | null = null;
@@ -51,8 +117,11 @@ if (!app.requestSingleInstanceLock()) {
       const fn = (repo as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)[method];
       return fn.apply(repo, args);
     });
+    ipcMain.handle('device:endpoint', () => ensureDeviceService());
     createWindow();
   });
+
+  app.on('before-quit', stopDeviceService);
 
   app.on('window-all-closed', () => {
     repo?.close();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { parseZwo } from './zwo';
+import { parseZwo, toZwo } from './zwo';
 import { flatten, totalSeconds } from './workout';
+import type { Block } from './workout';
 
 const xml = (body: string) => `<?xml version='1.0'?><workout_file><author>A</author><name>Test</name><description>Desc</description><workout>${body}</workout></workout_file>`;
 
@@ -34,5 +35,19 @@ describe('parseZwo', () => {
   it('returns null for non-workout files', () => {
     expect(parseZwo('<foo/>')).toBeNull();
     expect(parseZwo(xml(''))).toBeNull();
+  });
+
+  it('round-trips through toZwo, including escaping', () => {
+    const blocks: Block[] = [
+      { kind: 'ramp', durationSec: 600, from: 0.5, to: 0.75, label: 'Warm-up' },
+      { kind: 'intervals', reps: 4, onSec: 300, onPower: 1.05, offSec: 120, offPower: 0.5 },
+      { kind: 'steady', durationSec: 90, power: 0.6 },
+      { kind: 'ramp', durationSec: 300, from: 0.6, to: 0.4, label: 'Cool-down' },
+    ];
+    const xmlOut = toZwo({ name: 'A & B <test>', description: 'say "hi"', blocks });
+    const back = parseZwo(xmlOut)!;
+    expect(back.name).toBe('A & B <test>');
+    expect(back.description).toBe('say "hi"');
+    expect(back.blocks).toEqual(blocks);
   });
 });
