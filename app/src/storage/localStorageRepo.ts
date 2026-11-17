@@ -1,5 +1,6 @@
 import { emptySnapshot } from './types';
 import type { DatedItem, PlanInstance, Profile, Repository, ScheduledItem, Snapshot } from './types';
+import type { Ride, RideSummary } from '../core/ride';
 import type { Workout } from '../core/workout';
 import { LEGACY_KEY, parseLegacy } from './legacy';
 
@@ -30,8 +31,43 @@ export class LocalStorageRepository implements Repository {
     return Promise.resolve();
   }
 
+  private readRides(): Record<string, Ride[]> {
+    try {
+      return JSON.parse(localStorage.getItem(`${this.key}.rides`) ?? '{}') as Record<string, Ride[]>;
+    } catch {
+      return {};
+    }
+  }
+
+  private writeRides(r: Record<string, Ride[]>): Promise<void> {
+    localStorage.setItem(`${this.key}.rides`, JSON.stringify(r));
+    return Promise.resolve();
+  }
+
   async load(): Promise<Snapshot> {
-    return this.read();
+    const s = this.read();
+    for (const [pid, list] of Object.entries(this.readRides())) {
+      s.rides[pid] = list
+        .map(({ data: _d, ...summary }): RideSummary => summary)
+        .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+    }
+    return s;
+  }
+  saveRide(profileId: string, ride: Ride) {
+    const all = this.readRides();
+    const list = (all[profileId] ??= []);
+    const i = list.findIndex((r) => r.id === ride.id);
+    if (i >= 0) list[i] = ride;
+    else list.push(ride);
+    return this.writeRides(all);
+  }
+  async getRide(profileId: string, rideId: string): Promise<Ride | null> {
+    return (this.readRides()[profileId] ?? []).find((r) => r.id === rideId) ?? null;
+  }
+  deleteRide(profileId: string, rideId: string) {
+    const all = this.readRides();
+    all[profileId] = (all[profileId] ?? []).filter((r) => r.id !== rideId);
+    return this.writeRides(all);
   }
   upsertProfile(p: Profile) {
     return this.edit((s) => {
@@ -47,6 +83,7 @@ export class LocalStorageRepository implements Repository {
       delete s.schedule[id];
       delete s.plans[id];
       delete s.custom[id];
+      try { const r = this.readRides(); delete r[id]; localStorage.setItem(`${this.key}.rides`, JSON.stringify(r)); } catch { /* ignore */ }
       if (s.activeId === id) s.activeId = s.profiles[0]?.id ?? '';
     });
   }
@@ -101,6 +138,6 @@ export class LocalStorageRepository implements Repository {
     });
   }
   importSnapshot(snapshot: Snapshot) {
-    return this.edit((s) => Object.assign(s, snapshot));
+    return this.edit((s) => Object.assign(s, { ...snapshot, rides: {} }));
   }
 }

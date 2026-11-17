@@ -1,3 +1,4 @@
+import type { Ride, RideSummary } from '../core/ride';
 import type { Workout } from '../core/workout';
 
 export interface Profile {
@@ -30,6 +31,8 @@ export interface Snapshot {
   plans: Record<string, PlanInstance[]>;
   /** profileId -> custom workouts */
   custom: Record<string, Workout[]>;
+  /** profileId -> ride summaries, newest first (full sample data is fetched with getRide) */
+  rides: Record<string, RideSummary[]>;
 }
 
 export interface DatedItem {
@@ -56,15 +59,18 @@ export interface Repository {
   removePlan(profileId: string, instanceId: string): Promise<void>;
   saveCustomWorkout(profileId: string, w: Workout): Promise<void>;
   deleteCustomWorkout(profileId: string, workoutId: string): Promise<void>;
+  saveRide(profileId: string, ride: Ride): Promise<void>;
+  getRide(profileId: string, rideId: string): Promise<Ride | null>;
+  deleteRide(profileId: string, rideId: string): Promise<void>;
   /** Replace-all import, used once to migrate older localStorage data. */
   importSnapshot(s: Snapshot): Promise<void>;
 }
 
 export const REPOSITORY_METHODS = [
   'load', 'upsertProfile', 'deleteProfile', 'setActive', 'addScheduled', 'removeScheduled',
-  'addPlan', 'removePlan', 'saveCustomWorkout', 'deleteCustomWorkout', 'importSnapshot',
+  'addPlan', 'removePlan', 'saveCustomWorkout', 'deleteCustomWorkout', 'saveRide', 'getRide', 'deleteRide', 'importSnapshot',
 ] as const satisfies ReadonlyArray<keyof Repository>;
 
 export function emptySnapshot(): Snapshot {
-  return { profiles: [], activeId: '', schedule: {}, plans: {}, custom: {} };
+  return { profiles: [], activeId: '', schedule: {}, plans: {}, custom: {}, rides: {} };
 }

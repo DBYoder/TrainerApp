@@ -2,13 +2,14 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import { expandPlan } from './core/plan';
 import type { Plan } from './core/plan';
+import type { Ride, RideSummary } from './core/ride';
 import type { Workout } from './core/workout';
 import { SEED_WORKOUTS } from './data/seed';
 import { createRepository, markLegacyMigrated, readLegacyForMigration } from './storage';
 import type { PlanInstance, Profile, Repository, ScheduledItem, Snapshot } from './storage/types';
 
 export type { PlanInstance, Profile, ScheduledItem };
-export type View = 'calendar' | 'plans' | 'library' | 'builder' | 'ride' | 'profiles';
+export type View = 'calendar' | 'plans' | 'library' | 'builder' | 'ride' | 'history' | 'profiles';
 
 interface State extends Snapshot {
   ready: boolean;
@@ -17,6 +18,8 @@ interface State extends Snapshot {
   view: View;
   editing: Workout | null;
   rideWorkoutId: string | null;
+  /** Calendar entry the current ride will complete. */
+  rideScheduledItemId: string | null;
   library: Workout[] | null;
   hydrate: () => Promise<void>;
   dismissError: () => void;
@@ -33,7 +36,10 @@ interface State extends Snapshot {
   saveWorkout: (w: Workout) => void;
   deleteWorkout: (id: string) => void;
   editWorkout: (w: Workout | null) => void;
-  startRide: (workoutId: string) => void;
+  startRide: (workoutId: string, scheduledItemId?: string) => void;
+  saveRide: (ride: Ride) => void;
+  deleteRide: (id: string) => void;
+  fetchRide: (id: string) => Promise<Ride | null>;
 }
 
 export const newId = () => Math.random().toString(36).slice(2, 10);
@@ -61,11 +67,13 @@ export const useStore = create<State>((set, get) => {
     schedule: {},
     plans: {},
     custom: {},
+    rides: {},
     ready: false,
     error: null,
     view: 'calendar',
     editing: null,
     rideWorkoutId: null,
+    rideScheduledItemId: null,
     library: null,
 
     hydrate: async () => {
@@ -116,7 +124,8 @@ export const useStore = create<State>((set, get) => {
           const { [id]: _a, ...schedule } = s.schedule;
           const { [id]: _b, ...custom } = s.custom;
           const { [id]: _c, ...plans } = s.plans;
-          return { profiles, schedule, plans, custom, activeId: s.activeId === id ? profiles[0].id : s.activeId };
+          const { [id]: _d, ...rides } = s.rides;
+          return { profiles, schedule, plans, custom, rides, activeId: s.activeId === id ? profiles[0].id : s.activeId };
         },
         async (r, s) => {
           await r.deleteProfile(id);
@@ -205,7 +214,28 @@ export const useStore = create<State>((set, get) => {
       );
     },
     editWorkout: (editing) => set({ editing, view: 'builder' }),
-    startRide: (rideWorkoutId) => set({ rideWorkoutId, view: 'ride' }),
+    startRide: (rideWorkoutId, scheduledItemId) =>
+      set({ rideWorkoutId, rideScheduledItemId: scheduledItemId ?? null, view: 'ride' }),
+    saveRide: (ride) => {
+      const pid = get().activeId;
+      const { data: _data, ...summary } = ride;
+      run(
+        (s) => {
+          const others = (s.rides[pid] ?? []).filter((r) => r.id !== ride.id);
+          const list: RideSummary[] = [summary, ...others].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+          return { rides: { ...s.rides, [pid]: list } };
+        },
+        (r) => r.saveRide(pid, ride),
+      );
+    },
+    deleteRide: (id) => {
+      const pid = get().activeId;
+      run(
+        (s) => ({ rides: { ...s.rides, [pid]: (s.rides[pid] ?? []).filter((r) => r.id !== id) } }),
+        (r) => r.deleteRide(pid, id),
+      );
+    },
+    fetchRide: (id) => getRepo().getRide(get().activeId, id),
   };
 });
 

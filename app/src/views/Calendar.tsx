@@ -8,7 +8,8 @@ export function Calendar() {
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
   const [selected, setSelected] = useState(todayIso());
-  const { schedule, activeId, unscheduleWorkout, startRide, setView } = useStore();
+  const { schedule, activeId, unscheduleWorkout, startRide, setView, rides } = useStore();
+  const doneItems = new Set((rides[activeId] ?? []).map((r) => r.scheduledItemId).filter(Boolean));
   const profile = useActiveProfile();
   const workouts = useWorkouts();
   const byId = new Map(workouts.map((w) => [w.id, w]));
@@ -47,7 +48,7 @@ export function Calendar() {
                 onClick={() => setSelected(iso)}
               >
                 <span className="num">{d.getDate()}</span>
-                {items.slice(0, 2).map((it) => <span key={it.id} className="chip">{byId.get(it.workoutId)?.name ?? '?'}</span>)}
+                {items.slice(0, 2).map((it) => <span key={it.id} className="chip">{doneItems.has(it.id) && <span className="done-mark">✓ </span>}{byId.get(it.workoutId)?.name ?? '?'}</span>)}
                 {items.length > 2 && <span className="chip more">+{items.length - 2}</span>}
                 {items.length > 0 && <span className="tss">TSS {Math.round(dayTss(iso))}</span>}
               </button>
@@ -65,10 +66,10 @@ export function Calendar() {
             const m = w ? metricsOf(w) : null;
             return (
               <li key={it.id} className="card">
-                <strong>{w?.name ?? 'Missing workout'}</strong>
+                <strong>{doneItems.has(it.id) && <span className="done-mark">✓ </span>}{w?.name ?? 'Missing workout'}</strong>
                 {m && <span className="muted">{formatDuration(m.durationSec)} · TSS {Math.round(m.tss)}</span>}
                 <div className="row">
-                  {w && <button className="primary" onClick={() => startRide(id)}>Ride</button>}
+                  {w && <button className="primary" onClick={() => startRide(id, it.id)}>{doneItems.has(it.id) ? 'Ride again' : 'Ride'}</button>}
                   <button className="danger" onClick={() => unscheduleWorkout(selected, it.id)}>Remove</button>
                 </div>
               </li>

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { SqliteRepository } from './sqlite';
 import type { Snapshot } from './types';
 import type { Workout } from '../core/workout';
+import type { Ride } from '../core/ride';
 
 const open: SqliteRepository[] = [];
 const mem = () => { const r = new SqliteRepository(':memory:'); open.push(r); return r; };
@@ -16,8 +17,8 @@ const workout: Workout = { id: 'c-1', name: 'Mine', description: '', tags: ['x']
 describe('SqliteRepository', () => {
   it('starts empty at the latest schema version', async () => {
     const r = mem();
-    expect(r.schemaVersion).toBe(1);
-    expect(await r.load()).toEqual({ profiles: [], activeId: '', schedule: {}, plans: {}, custom: {} });
+    expect(r.schemaVersion).toBe(2);
+    expect(await r.load()).toEqual({ profiles: [], activeId: '', schedule: {}, plans: {}, custom: {}, rides: {} });
   });
 
   it('round-trips profiles, active profile and scheduling in order', async () => {
@@ -117,6 +118,7 @@ describe('SqliteRepository', () => {
       schedule: { a: { '2026-12-01': [{ id: 'i', workoutId: 'w' }] }, ghost: { '2026-12-01': [{ id: 'g', workoutId: 'w' }] } },
       plans: { a: [{ id: 'pi', planId: 'p', startDate: '2026-12-07' }] },
       custom: { a: [workout] },
+      rides: {},
     };
     await r.importSnapshot(snap);
     const s = await r.load();
@@ -124,6 +126,30 @@ describe('SqliteRepository', () => {
     expect(s.schedule.ghost).toBeUndefined();
     expect(s.activeId).toBe('a');
     expect(s.custom.a[0].id).toBe('c-1');
+  });
+
+  it('stores rides, lists summaries newest first, and fetches full data', async () => {
+    const r = mem();
+    await r.upsertProfile(rider);
+    await r.upsertProfile({ id: 'b', name: 'Bob', ftp: 300, weightKg: 80 });
+    const mk = (id: string, startedAt: string): Ride => ({
+      id, workoutId: 'w', workoutName: 'W', startedAt, ftp: 250, scheduledItemId: 'i1',
+      durationSec: 3, avgPower: 100, maxPower: 120, normalizedPower: 105, intensityFactor: 0.42, tss: 1, avgCadence: 90, distanceKm: 0.1,
+      data: { startedAt, power: [90, 100, 120], cadence: [88, 90, 92], speedKmh: [10, 11, 12], target: [100, 100, 100] },
+    });
+    await r.saveRide('a', mk('old', '2026-11-01T10:00:00.000Z'));
+    await r.saveRide('a', mk('new', '2026-11-02T10:00:00.000Z'));
+    await r.saveRide('b', { ...mk('old', '2026-11-01T10:00:00.000Z'), workoutName: 'Hijack' }); // id clash with another rider
+    const s = await r.load();
+    expect(s.rides.a.map((x) => x.id)).toEqual(['new', 'old']);
+    expect('data' in s.rides.a[0]).toBe(false);
+    expect((await r.getRide('a', 'old'))?.workoutName).toBe('W');
+    expect((await r.getRide('a', 'old'))?.data.power).toEqual([90, 100, 120]);
+    expect(await r.getRide('b', 'new')).toBeNull();
+    await r.deleteRide('a', 'old');
+    expect((await r.load()).rides.a.map((x) => x.id)).toEqual(['new']);
+    await r.deleteProfile('a');
+    expect((await r.load()).rides.a).toBeUndefined();
   });
 
   it('persists to a file, reopens, and refuses a newer schema', async () => {

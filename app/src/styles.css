@@ -73,3 +73,6 @@ label.inline { display: flex; flex-direction: row; align-items: center; gap: 8px
 .plan-table th, .plan-table td { border: 1px solid var(--border); padding: 3px 5px; text-align: left; vertical-align: top; }
 .plan-table th { color: var(--muted); font-weight: 500; }
 .banner { margin: 0; padding: 8px 20px; background: color-mix(in srgb, var(--danger) 15%, var(--panel)); color: var(--text); border-bottom: 1px solid var(--danger); }
+.power-line { stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.target-line { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 6 5; vector-effect: non-scaling-stroke; }
+.done-mark { color: var(--z3); font-weight: 700; }

@@ -28,6 +28,7 @@ export function parseLegacy(raw: string | null): Snapshot | null {
       schedule,
       plans: p.plans ?? {},
       custom: p.custom ?? {},
+      rides: {},
     };
   } catch {
     return null;

@@ -3,6 +3,7 @@
  * rebuild for Electron/Windows). Runs in the Electron main process and in tests.
  */
 import { DatabaseSync } from 'node:sqlite';
+import type { Ride, RideData, RideSummary } from '../core/ride';
 import type { Workout } from '../core/workout';
 import type { DatedItem, PlanInstance, Profile, Repository, ScheduledItem, Snapshot } from './types';
 
@@ -37,6 +38,20 @@ const MIGRATIONS: string[] = [
     plan_instance_id TEXT REFERENCES plan_instances(id) ON DELETE CASCADE
   );
   CREATE INDEX scheduled_profile_date ON scheduled(profile_id, date);
+  `,
+  `
+  CREATE TABLE rides (
+    id TEXT PRIMARY KEY,
+    profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    workout_id TEXT NOT NULL,
+    workout_name TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    ftp INTEGER NOT NULL,
+    scheduled_item_id TEXT,
+    summary TEXT NOT NULL,
+    data TEXT NOT NULL
+  );
+  CREATE INDEX rides_profile_started ON rides(profile_id, started_at);
   `,
 ];
 
@@ -85,7 +100,7 @@ export class SqliteRepository implements Repository {
   }
 
   async load(): Promise<Snapshot> {
-    const s: Snapshot = { profiles: [], activeId: '', schedule: {}, plans: {}, custom: {} };
+    const s: Snapshot = { profiles: [], activeId: '', schedule: {}, plans: {}, custom: {}, rides: {} };
     for (const r of this.db.prepare('SELECT id, name, ftp, weight_kg FROM profiles ORDER BY created_at, rowid').all() as Array<{
       id: string; name: string; ftp: number; weight_kg: number;
     }>) {
@@ -110,6 +125,11 @@ export class SqliteRepository implements Repository {
       profile_id: string; data: string;
     }>) {
       (s.custom[r.profile_id] ??= []).push(JSON.parse(r.data) as Workout);
+    }
+    for (const r of this.db.prepare('SELECT profile_id, summary FROM rides ORDER BY started_at DESC, rowid DESC').all() as Array<{
+      profile_id: string; summary: string;
+    }>) {
+      (s.rides[r.profile_id] ??= []).push(JSON.parse(r.summary) as RideSummary);
     }
     return s;
   }
@@ -174,9 +194,31 @@ export class SqliteRepository implements Repository {
     this.db.prepare('DELETE FROM custom_workouts WHERE id = ? AND profile_id = ?').run(workoutId, profileId);
   }
 
+  async saveRide(profileId: string, ride: Ride): Promise<void> {
+    const { data, ...summary } = ride;
+    this.db
+      .prepare(
+        `INSERT INTO rides (id, profile_id, workout_id, workout_name, started_at, ftp, scheduled_item_id, summary, data)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET summary = excluded.summary, data = excluded.data WHERE profile_id = excluded.profile_id`,
+      )
+      .run(ride.id, profileId, ride.workoutId, ride.workoutName, ride.startedAt, Math.round(ride.ftp), ride.scheduledItemId ?? null, JSON.stringify(summary), JSON.stringify(data));
+  }
+
+  async getRide(profileId: string, rideId: string): Promise<Ride | null> {
+    const r = this.db.prepare('SELECT summary, data FROM rides WHERE id = ? AND profile_id = ?').get(rideId, profileId) as
+      | { summary: string; data: string }
+      | undefined;
+    return r ? { ...(JSON.parse(r.summary) as RideSummary), data: JSON.parse(r.data) as RideData } : null;
+  }
+
+  async deleteRide(profileId: string, rideId: string): Promise<void> {
+    this.db.prepare('DELETE FROM rides WHERE id = ? AND profile_id = ?').run(rideId, profileId);
+  }
+
   async importSnapshot(s: Snapshot): Promise<void> {
     this.tx(() => {
-      for (const t of ['scheduled', 'plan_instances', 'custom_workouts', 'profiles', 'kv']) this.db.exec(`DELETE FROM ${t}`);
+      for (const t of ['rides', 'scheduled', 'plan_instances', 'custom_workouts', 'profiles', 'kv']) this.db.exec(`DELETE FROM ${t}`);
       for (const p of s.profiles) {
         this.db.prepare('INSERT INTO profiles (id, name, ftp, weight_kg) VALUES (?, ?, ?, ?)').run(p.id, p.name, Math.round(p.ftp), p.weightKg);
       }
