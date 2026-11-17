@@ -2,7 +2,7 @@
   "name": "cadence-app",
   "version": "0.0.1",
   "private": true,
-  "description": "Cadence workout scheduling and trainer control",
+  "description": "Cadence: cycling workout scheduling and trainer control",
   "main": "dist-electron/main.cjs",
   "type": "module",
   "scripts": {
@@ -10,7 +10,8 @@
     "build": "tsc -b && vite build",
     "build:electron": "node scripts/build-electron.mjs",
     "test": "vitest run",
-    "electron": "npm run build && npm run build:electron && electron ."
+    "electron": "npm run build && npm run build:electron && electron .",
+    "dist:win": "npm run build && npm run build:electron && electron-builder --win"
   },
   "dependencies": {
     "fast-xml-parser": "^5.12.1",
@@ -25,11 +26,47 @@
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.3.0",
     "electron": "^45.3.4",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vite": "^8.3.8",
     "vitest": "^5.1.0",
     "ws": "^8.23.0"
-  }
+  },
+  "build": {
+    "appId": "app.cadence.desktop",
+    "productName": "Cadence",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "dist-electron/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../device/dist/cadence-device.exe",
+        "to": "device/cadence-device.exe"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false
+    }
+  },
+  "author": "Cadence"
 }

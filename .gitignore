@@ -5,3 +5,4 @@ dist/
 .env
 third_party/
 dist-electron/
+release/

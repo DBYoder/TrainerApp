@@ -1,0 +1,64 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: App tests
+        working-directory: app
+        run: |
+          npm ci
+          npx tsc -b
+          npx vitest run
+      - name: Device tests
+        working-directory: device
+        run: |
+          pip install -e ".[dev]"
+          pytest
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Build the device service exe
+        working-directory: device
+        run: |
+          pip install -e . pyinstaller
+          # --no-deps: RideController's vgamepad/ViGEmBus is not needed here
+          pip install --no-deps git+https://github.com/DBYoder/RideController.git
+          pyinstaller --noconfirm --onefile --name cadence-device `
+            --collect-all bleak `
+            --hidden-import cadence_device.ble_backend `
+            --hidden-import ridecontroller.ble `
+            --hidden-import ridecontroller.protocol `
+            packaging/entry.py
+      - name: Build the installer
+        working-directory: app
+        run: |
+          npm ci
+          npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cadence-windows
+          path: app/release/*.exe
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: app/release/*.exe
