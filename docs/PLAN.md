@@ -15,8 +15,8 @@
 ## Hardware reality
 - Zwift Ride is a handlebar/controller set, not a trainer. The KICKR Core 2 is what we control.
 - KICKR Core 2 speaks **FTMS** over BLE (Request Control, Set Target Power, Set Indoor Bike Simulation Parameters; reads Indoor Bike Data for power/cadence/speed).
-- The Zwift Ride controller is a **separate BLE device** with a Zwift-proprietary protocol (not FTMS, not documented by Zwift). It must be reverse-engineered or ported from open projects. [SwiftControl](https://github.com/jonasbark/swiftcontrol) supports Zwift Ride on Windows, but its README doesn't describe the protocol, and its trainer-emulation/virtual-shifting code is in a private package, so we can't lean on it. Auuki and Flux are other references.
-- **Biggest risk:** Wahoo's Core 2 firmware can bridge the Ride controller to Zwift through the trainer. If the controller only talks to the KICKR, or only accepts one connection, a third-party app may not see button presses. Must be verified on your hardware in the first spike, before UI work.
+- The Zwift Ride controller is a **separate BLE device** with a Zwift-proprietary protocol. We already have a working decoder: [DBYoder/RideController](https://github.com/DBYoder/RideController) (MIT, Python + `bleak`, 169 tests). It connects directly to the controller (unencrypted `RideOn` handshake, protobuf button snapshots), so we do not depend on the KICKR's bridging firmware.
+- **Remaining risk:** the Ride is two BLE devices (left/right halves), each accepting one host. Cadence must be the only app holding them (close Zwift/Companion). RideController's docs say the button-bit mapping is inferred; confirm with `ridecontroller monitor --raw` on your hardware that the shift buttons are `shift_up_*` / `shift_down_*`.
 - One controller per trainer: Zwift/Wahoo apps must be closed while Cadence runs.
 - Reported: ERG can be slow to re-engage after coasting on some KICKR firmware. Test early.
 
@@ -26,16 +26,45 @@ ERG mode fixes power, so shifts have no physical meaning there. Two modes, per w
 2. **Simulation (free ride / terrain-style):** virtual drivetrain (chainrings x cassette from the profile) converts cadence and gear ratio into speed, and we send grade/resistance via FTMS simulation parameters. Shifts change gear and thus effort.
 Gear ratios, shift step, and button mapping are stored per profile.
 
-## Architecture (revised)
-- **Electron + TypeScript + React (Vite)**. Chromium gives us Web Bluetooth with a Windows WinRT BLE backend, and we handle the device chooser ourselves (`select-bluetooth-device`). Chosen over Tauri because WebView2's Web Bluetooth support is unreliable; if we outgrow that, the trainer layer can move to a native Rust (`btleplug`) sidecar.
-- Trainer layer behind interfaces (`Trainer`, `Controller`) with mock implementations, so everything but BLE is testable without hardware.
-- **Storage:** SQLite (`better-sqlite3`) in `%APPDATA%/Cadence`. Tables are keyed by `profile_id`: profiles (name, FTP, weight, zones, gearing, paired device IDs), schedule, completed rides, custom workouts. The workout library and plans are shared, read-only, and bundled.
-- Modules: `core/workout` (schema, TSS/IF/NP/zones), `io/zwo`, `io/fit`, `trainer/ftms`, `controller/zwift-ride`, `profiles`, `ui/builder`, `ui/calendar`, `ui/player`.
+## Architecture (revised again: RideController as the hardware layer)
+Two processes, one installer:
+- **UI + app logic:** Electron + TypeScript + React (Vite). Workout builder, calendar, profiles, ride player, library. No Bluetooth in the UI process.
+- **Device service (Python sidecar):** `bleak` over WinRT, built with PyInstaller like RideController's own exe. It owns *all* BLE: the Zwift Ride halves (reusing RideController) and the KICKR Core 2 (new FTMS client). It talks to the UI over a localhost WebSocket (JSON messages), started and supervised by Electron.
+- This replaces the earlier Web Bluetooth plan. One BLE stack handles the controller and the trainer at once, and it is already proven on Windows in RideController.
+
+### What we reuse from RideController
+| Reuse as-is | Module |
+|---|---|
+| Protobuf wire reader | `protobuf.py` |
+| Message decoding, button/paddle snapshots | `protocol.py`, `constants.py` |
+| Scan + `RideConnection` (handshake, reconnect with backoff, both halves) | `ble.py` |
+| Merging left/right halves | `InputMerger` in `bridge.py` |
+| Fake-BLE test approach | `tests/test_connection.py` |
+
+| Drop | Why |
+|---|---|
+| `outputs/xbox360.py`, ViGEmBus, `vgamepad`, `mapping.py` | We do not emulate a gamepad. No kernel driver needed. |
+| `gui.py` (Tkinter), `cli.py` | Replaced by the Electron UI. Keep `scan`/`monitor` for debugging. |
+
+### Changes needed in RideController (small)
+1. Make it consumable as a library: depend on it as a git/PyPI dependency rather than copying, with `bleak` and `vgamepad` split so `vgamepad` is an optional extra (`pip install ridecontroller` currently pulls it on Windows).
+2. Add **edge detection**: the controller sends full snapshots, so we need a `ButtonEvents` helper that turns snapshot diffs into press/release events (with optional auto-repeat when a shift is held).
+3. Expose a clean `scan` that can run alongside a trainer scan, and a per-device-type address filter so profiles can pin their own controller.
+
+### New code in Cadence's device service
+- `trainer/ftms.py`: FTMS client (Request Control, Set Target Power, Set Indoor Bike Simulation Parameters, Indoor Bike Data notifications), with a mock for tests.
+- A message API: `scan`, `connect`, `set_target_power`, `set_sim_grade`, `on_power`, `on_cadence`, `on_shift(up|down)`, `on_button(name)`, `status`.
+- A single `Device` registry so each profile remembers its trainer and controller addresses.
+
+### Other decisions (unchanged)
+- **Storage:** SQLite (`better-sqlite3`) in `%APPDATA%/Cadence`, keyed by `profile_id` (FTP, weight, zones, gearing, paired devices, schedule, rides, custom workouts). Library and plans are shared and read-only.
+- Modules: `core/workout` (schema, TSS/IF/NP/zones), `io/zwo`, `io/fit`, `ui/*`, `profiles`.
 - Workout schema: `{id, name, description, tags, blocks:[{type, durationSec, powerStart, powerEnd, repeat?, children?}]}`, power as FTP fraction.
-- No backend in v1; no accounts. Profiles are local only (optional export/import later).
+- No backend, no accounts in v1.
+- Installer: NSIS via electron-builder, bundling the PyInstaller sidecar. Expect an unsigned-exe SmartScreen warning until we decide on code signing.
 
 ## Milestones
-0. **Hardware spike (first):** scan, connect and log from the KICKR Core 2 (FTMS, ERG target) and the Zwift Ride controller (button events) simultaneously on Windows. Go/no-go on virtual shifting.
+0. **Hardware spike (first, small):** a Python script using RideController's `scan`/`RideConnection` plus a bare FTMS client: connect to the Ride halves and the KICKR Core 2 simultaneously on Windows, print shift presses, and step ERG target power 150 -> 200 -> 150 W. Go/no-go on virtual shifting. Needs your PC; I can write the script.
 1. **Scaffold + core**: Electron app, schema, ZWO parser, TSS/IF/zones, unit tests.
 2. **Profiles**: SQLite schema, profile create/switch, per-profile FTP, gearing, devices.
 3. **Library import**: script converts Domestique `.zwo` to JSON; filter by duration, TSS, zone.
@@ -45,7 +74,7 @@ Gear ratios, shift step, and button mapping are stored per profile.
 7. **FIT export**, history, Windows installer (electron-builder), code signing decision.
 
 ## Open questions
-- Which device runs the rides? A Windows laptop/PC with Bluetooth LE is now assumed.
+- A Windows PC with Bluetooth LE runs the rides (assumed). Does it have one adapter, and can it hold the KICKR plus two Ride halves? Most can; USB adapters help if not.
 - Do rider profiles need passwords, or are they simple pickers?
 - Confirm the Domestique license before bundling its workouts.
 - Is shift-as-intensity-offset acceptable in ERG, or do you want gears to feel like Zwift in all modes?
