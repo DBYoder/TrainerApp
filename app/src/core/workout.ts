@@ -15,6 +15,10 @@ export type Block =
 
 export interface Workout {
   id: string;
+  /** Where a library workout came from (shown in the UI). */
+  source?: string;
+  /** Precomputed for imported library workouts. */
+  metrics?: Metrics;
   name: string;
   description: string;
   tags: string[];
@@ -87,7 +91,11 @@ export function computeMetrics(blocks: Block[]): Metrics {
   const dur = segs.reduce((s, x) => s + x.durationSec, 0);
   if (dur === 0) return { durationSec: 0, intensityFactor: 0, tss: 0 };
   const samples: number[] = [];
-  for (let t = 0; t < dur; t++) samples.push(powerAt(segs, t + 0.5) ?? 0);
+  for (const seg of segs) {
+    for (let t = 0; t < seg.durationSec; t++) {
+      samples.push(seg.from + (seg.to - seg.from) * ((t + 0.5) / seg.durationSec));
+    }
+  }
   const win = 30;
   let sum = 0;
   let fourth = 0;
@@ -123,4 +131,9 @@ export function zoneOf(power: number): number {
   if (power < 1.21) return 5;
   if (power < 1.51) return 6;
   return 7;
+}
+
+/** Precomputed metrics for library workouts, computed on demand otherwise. */
+export function metricsOf(w: Workout): Metrics {
+  return w.metrics ?? computeMetrics(w.blocks);
 }

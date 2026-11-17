@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { computeMetrics, formatDuration } from '../core/workout';
+import { formatDuration, metricsOf } from '../core/workout';
 import { useActiveProfile, useStore, useWorkouts } from '../store';
 import { isoDate, monthGrid, todayIso } from '../util/dates';
 
@@ -8,8 +8,7 @@ export function Calendar() {
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
   const [selected, setSelected] = useState(todayIso());
-  const [pick, setPick] = useState('');
-  const { schedule, activeId, scheduleWorkout, unscheduleWorkout, startRide } = useStore();
+  const { schedule, activeId, unscheduleWorkout, startRide, setView } = useStore();
   const profile = useActiveProfile();
   const workouts = useWorkouts();
   const byId = new Map(workouts.map((w) => [w.id, w]));
@@ -24,7 +23,7 @@ export function Calendar() {
   const dayTss = (iso: string) =>
     (mine[iso] ?? []).reduce((sum, id) => {
       const w = byId.get(id);
-      return sum + (w ? computeMetrics(w.blocks).tss : 0);
+      return sum + (w ? metricsOf(w).tss : 0);
     }, 0);
   const selectedList = mine[selected] ?? [];
 
@@ -62,7 +61,7 @@ export function Calendar() {
         <ul className="list">
           {selectedList.map((id, i) => {
             const w = byId.get(id);
-            const m = w ? computeMetrics(w.blocks) : null;
+            const m = w ? metricsOf(w) : null;
             return (
               <li key={i} className="card">
                 <strong>{w?.name ?? 'Missing workout'}</strong>
@@ -76,11 +75,7 @@ export function Calendar() {
           })}
         </ul>
         <div className="row">
-          <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Workout to add">
-            <option value="">Add a workout…</option>
-            {workouts.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-          </select>
-          <button disabled={!pick} onClick={() => { scheduleWorkout(selected, pick); setPick(''); }}>Add</button>
+          <button onClick={() => setView('library')}>Browse library to add…</button>
         </div>
       </div>
     </div>

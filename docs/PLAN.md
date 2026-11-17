@@ -81,5 +81,5 @@ Two processes, one installer:
 
 ## Status (2026-11-17)
 - `device/`: FTMS client (encoding/decoding tested), button edge detection, and `spike.py` for milestone 0. **Not yet run on hardware.**
-- `app/`: Electron + React + TypeScript shell with profiles, library (6 placeholder workouts), builder, calendar scheduling, and a ride screen driven by a simulated trainer (shift = +/-2% FTP offset, arrow keys simulate shifts). Data persists in localStorage for now; SQLite and the WebSocket link to the device service are next.
+- `app/`: Electron + React + TypeScript shell with profiles, library (3,695 imported Domestique workouts with search, type/duration filters, sorting), builder, calendar scheduling, and a ride screen driven by a simulated trainer (shift = +/-2% FTP offset, arrow keys simulate shifts). Data persists in localStorage for now; SQLite and the WebSocket link to the device service are next.
 - Run the UI: `cd app && npm install && npm run dev` (browser), `npm run build && npm run electron` (desktop).

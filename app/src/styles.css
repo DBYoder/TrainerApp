@@ -62,3 +62,4 @@ main { flex: 1; padding: 20px; max-width: 1280px; width: 100%; margin: 0 auto; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 12px 0; }
 .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; }
 .stat .value { font-size: 1.4rem; font-weight: 600; font-variant-numeric: tabular-nums; } .stat.big .value { font-size: 2.2rem; }
+.detail.sticky { position: sticky; top: 16px; }

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { Workout } from './core/workout';
 import { SEED_WORKOUTS } from './data/seed';
+import { useEffect } from 'react';
 
 export interface Profile {
   id: string;
@@ -24,6 +25,8 @@ interface State extends Persisted {
   view: View;
   editing: Workout | null;
   rideWorkoutId: string | null;
+  library: Workout[] | null;
+  setLibrary: (w: Workout[]) => void;
   setView: (v: View) => void;
   setActive: (id: string) => void;
   addProfile: (name: string, ftp: number, weightKg: number) => void;
@@ -77,6 +80,8 @@ export const useStore = create<State>((set, get) => {
     view: 'calendar',
     editing: null,
     rideWorkoutId: null,
+    library: null,
+    setLibrary: (library) => set({ library }),
     setView: (view) => set({ view }),
     setActive: (activeId) => update(() => ({ activeId })),
     addProfile: (name, ftp, weightKg) =>
@@ -131,7 +136,15 @@ export function useActiveProfile(): Profile {
   return profiles.find((p) => p.id === activeId) ?? profiles[0];
 }
 
+let libraryRequested = false;
+
+/** The imported library is ~4 MB of JSON, so it loads lazily after first paint. */
 export function useWorkouts(): Workout[] {
-  const { custom, activeId } = useStore();
-  return [...SEED_WORKOUTS, ...(custom[activeId] ?? [])];
+  const { custom, activeId, library, setLibrary } = useStore();
+  useEffect(() => {
+    if (library || libraryRequested) return;
+    libraryRequested = true;
+    import('./data/library.json').then((m) => setLibrary(m.default as unknown as Workout[]));
+  }, [library, setLibrary]);
+  return [...(library ?? SEED_WORKOUTS), ...(custom[activeId] ?? [])];
 }
