@@ -32,10 +32,9 @@ export function Library() {
   const [importMsg, setImportMsg] = useState('');
   const mine = new Set((custom[activeId] ?? []).map((w) => w.id));
 
-  const importFiles = async (files: FileList | null) => {
-    if (!files) return;
+  const importFiles = async (files: File[]) => {
     let ok = 0;
-    for (const file of Array.from(files)) {
+    for (const file of files) {
       const parsed = parseZwo(await file.text());
       if (!parsed) continue;
       saveWorkout({
@@ -101,7 +100,7 @@ export function Library() {
         <div className="row">
           <label className="file-btn">
             Import .zwo…
-            <input type="file" accept=".zwo,.xml" multiple hidden onChange={(e) => { void importFiles(e.target.files); e.target.value = ''; }} />
+            <input type="file" accept=".zwo,.xml" multiple hidden onChange={(e) => { const picked = Array.from(e.target.files ?? []); e.target.value = ''; void importFiles(picked); }} />
           </label>
           {importMsg && <span className="muted">{importMsg}</span>}
         </div>
