@@ -3,13 +3,14 @@
   "version": "0.0.1",
   "private": true,
   "description": "Cadence workout scheduling and trainer control",
-  "main": "electron/main.cjs",
+  "main": "dist-electron/main.cjs",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:electron": "node scripts/build-electron.mjs",
     "test": "vitest run",
-    "electron": "electron ."
+    "electron": "npm run build && npm run build:electron && electron ."
   },
   "dependencies": {
     "fast-xml-parser": "^5.12.1",
@@ -18,10 +19,12 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "electron": "^45.3.4",
+    "esbuild": "^0.25.12",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vite": "^8.3.8",

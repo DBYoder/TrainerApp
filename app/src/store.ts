@@ -1,48 +1,25 @@
-import { create } from 'zustand';
-import type { Workout } from './core/workout';
-import { SEED_WORKOUTS } from './data/seed';
 import { useEffect } from 'react';
+import { create } from 'zustand';
 import { expandPlan } from './core/plan';
 import type { Plan } from './core/plan';
+import type { Workout } from './core/workout';
+import { SEED_WORKOUTS } from './data/seed';
+import { createRepository, markLegacyMigrated, readLegacyForMigration } from './storage';
+import type { PlanInstance, Profile, Repository, ScheduledItem, Snapshot } from './storage/types';
 
-export interface Profile {
-  id: string;
-  name: string;
-  ftp: number;
-  weightKg: number;
-}
-
+export type { PlanInstance, Profile, ScheduledItem };
 export type View = 'calendar' | 'plans' | 'library' | 'builder' | 'ride' | 'profiles';
 
-export interface ScheduledItem {
-  id: string;
-  workoutId: string;
-  /** Set when the item came from an applied plan. */
-  planInstanceId?: string;
-}
-
-export interface PlanInstance {
-  id: string;
-  planId: string;
-  startDate: string;
-}
-
-interface Persisted {
-  profiles: Profile[];
-  activeId: string;
-  /** profileId -> ISO date (YYYY-MM-DD) -> scheduled items */
-  schedule: Record<string, Record<string, ScheduledItem[]>>;
-  /** profileId -> applied plans */
-  plans: Record<string, PlanInstance[]>;
-  /** profileId -> custom workouts */
-  custom: Record<string, Workout[]>;
-}
-
-interface State extends Persisted {
+interface State extends Snapshot {
+  ready: boolean;
+  /** Last persistence failure, shown as a banner. */
+  error: string | null;
   view: View;
   editing: Workout | null;
   rideWorkoutId: string | null;
   library: Workout[] | null;
+  hydrate: () => Promise<void>;
+  dismissError: () => void;
   setLibrary: (w: Workout[]) => void;
   setView: (v: View) => void;
   setActive: (id: string) => void;
@@ -59,135 +36,178 @@ interface State extends Persisted {
   startRide: (workoutId: string) => void;
 }
 
-const KEY = 'cadence.v1';
-const uid = () => Math.random().toString(36).slice(2, 10);
+export const newId = () => Math.random().toString(36).slice(2, 10);
 
-function load(): Persisted {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const p = JSON.parse(raw) as Persisted;
-      if (p.profiles?.length) return migrate(p);
-    }
-  } catch {
-    /* fall through to defaults */
-  }
+let repo: Repository | null = null;
+const getRepo = () => (repo ??= createRepository());
+
+/** Swap the repository (tests). */
+export function setRepository(r: Repository | null): void {
+  repo = r;
+}
+
+export const useStore = create<State>((set, get) => {
+  /** Apply a state change now, then persist it; a failed write shows a banner. */
+  const run = (change: (s: State) => Partial<State>, persist: (r: Repository, s: State) => Promise<void>) => {
+    set(change);
+    persist(getRepo(), get()).catch((e: unknown) =>
+      set({ error: `Could not save your changes: ${e instanceof Error ? e.message : String(e)}` }),
+    );
+  };
+
   return {
-    profiles: [{ id: 'p1', name: 'Rider 1', ftp: 200, weightKg: 75 }],
-    activeId: 'p1',
+    profiles: [],
+    activeId: '',
     schedule: {},
     plans: {},
     custom: {},
-  };
-}
-
-/** Older saves stored plain workout-id strings per day and had no plans. */
-function migrate(p: Persisted): Persisted {
-  const schedule: Persisted['schedule'] = {};
-  for (const [pid, days] of Object.entries(p.schedule ?? {})) {
-    schedule[pid] = {};
-    for (const [date, items] of Object.entries(days)) {
-      schedule[pid][date] = (items as unknown as Array<string | ScheduledItem>).map((it) =>
-        typeof it === 'string' ? { id: uid(), workoutId: it } : it,
-      );
-    }
-  }
-  return { ...p, schedule, plans: p.plans ?? {}, custom: p.custom ?? {} };
-}
-
-
-export const useStore = create<State>((set, get) => {
-  const persist = () => {
-    const { profiles, activeId, schedule, plans, custom } = get();
-    try {
-      localStorage.setItem(KEY, JSON.stringify({ profiles, activeId, schedule, plans, custom }));
-    } catch {
-      /* storage unavailable */
-    }
-  };
-  const update = (fn: (s: State) => Partial<State>) => {
-    set(fn);
-    persist();
-  };
-  return {
-    ...load(),
+    ready: false,
+    error: null,
     view: 'calendar',
     editing: null,
     rideWorkoutId: null,
     library: null,
+
+    hydrate: async () => {
+      try {
+        const r = getRepo();
+        let snap = await r.load();
+        if (snap.profiles.length === 0) {
+          const legacy = readLegacyForMigration();
+          if (legacy) {
+            await r.importSnapshot(legacy);
+            markLegacyMigrated();
+          } else {
+            await r.upsertProfile({ id: newId(), name: 'Rider 1', ftp: 200, weightKg: 75 });
+          }
+          snap = await r.load();
+        }
+        if (snap.activeId) await r.setActive(snap.activeId);
+        set({ ...snap, ready: true, error: null });
+      } catch (e) {
+        set({ error: `Could not open your data: ${e instanceof Error ? e.message : String(e)}` });
+      }
+    },
+    dismissError: () => set({ error: null }),
     setLibrary: (library) => set({ library }),
     setView: (view) => set({ view }),
-    setActive: (activeId) => update(() => ({ activeId })),
-    addProfile: (name, ftp, weightKg) =>
-      update((s) => {
-        const id = uid();
-        return { profiles: [...s.profiles, { id, name, ftp, weightKg }], activeId: id };
-      }),
+
+    setActive: (id) => run(() => ({ activeId: id }), (r) => r.setActive(id)),
+    addProfile: (name, ftp, weightKg) => {
+      const p: Profile = { id: newId(), name, ftp, weightKg };
+      run(
+        (s) => ({ profiles: [...s.profiles, p], activeId: p.id }),
+        async (r) => {
+          await r.upsertProfile(p);
+          await r.setActive(p.id);
+        },
+      );
+    },
     updateProfile: (id, patch) =>
-      update((s) => ({ profiles: s.profiles.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
-    removeProfile: (id) =>
-      update((s) => {
-        if (s.profiles.length <= 1) return {};
-        const profiles = s.profiles.filter((p) => p.id !== id);
-        const { [id]: _a, ...schedule } = s.schedule;
-        const { [id]: _b, ...custom } = s.custom;
-        const { [id]: _c, ...plans } = s.plans;
-        return { profiles, schedule, plans, custom, activeId: s.activeId === id ? profiles[0].id : s.activeId };
-      }),
-    scheduleWorkout: (date, workoutId) =>
-      update((s) => {
-        const mine = s.schedule[s.activeId] ?? {};
-        const item: ScheduledItem = { id: uid(), workoutId };
-        return { schedule: { ...s.schedule, [s.activeId]: { ...mine, [date]: [...(mine[date] ?? []), item] } } };
-      }),
-    unscheduleWorkout: (date, itemId) =>
-      update((s) => {
-        const mine = { ...(s.schedule[s.activeId] ?? {}) };
-        const list = (mine[date] ?? []).filter((it) => it.id !== itemId);
-        if (list.length) mine[date] = list;
-        else delete mine[date];
-        return { schedule: { ...s.schedule, [s.activeId]: mine } };
-      }),
-    applyPlan: (plan, startMonday) =>
-      update((s) => {
-        const instance: PlanInstance = { id: uid(), planId: plan.id, startDate: startMonday };
-        const mine = { ...(s.schedule[s.activeId] ?? {}) };
-        for (const e of expandPlan(plan, startMonday)) {
-          mine[e.date] = [...(mine[e.date] ?? []), { id: uid(), workoutId: e.workoutId, planInstanceId: instance.id }];
-        }
-        return {
-          schedule: { ...s.schedule, [s.activeId]: mine },
-          plans: { ...s.plans, [s.activeId]: [...(s.plans[s.activeId] ?? []), instance] },
-        };
-      }),
-    removePlanInstance: (instanceId) =>
-      update((s) => {
-        const mine: Record<string, ScheduledItem[]> = {};
-        for (const [date, items] of Object.entries(s.schedule[s.activeId] ?? {})) {
-          const keep = items.filter((it) => it.planInstanceId !== instanceId);
-          if (keep.length) mine[date] = keep;
-        }
-        return {
-          schedule: { ...s.schedule, [s.activeId]: mine },
-          plans: { ...s.plans, [s.activeId]: (s.plans[s.activeId] ?? []).filter((i) => i.id !== instanceId) },
-        };
-      }),
-    saveWorkout: (w) =>
-      update((s) => {
-        const mine = s.custom[s.activeId] ?? [];
-        const next = mine.some((x) => x.id === w.id) ? mine.map((x) => (x.id === w.id ? w : x)) : [...mine, w];
-        return { custom: { ...s.custom, [s.activeId]: next } };
-      }),
-    deleteWorkout: (id) =>
-      update((s) => ({
-        custom: { ...s.custom, [s.activeId]: (s.custom[s.activeId] ?? []).filter((w) => w.id !== id) },
-      })),
+      run(
+        (s) => ({ profiles: s.profiles.map((p) => (p.id === id ? { ...p, ...patch } : p)) }),
+        (r, s) => r.upsertProfile(s.profiles.find((p) => p.id === id)!),
+      ),
+    removeProfile: (id) => {
+      if (get().profiles.length <= 1) return;
+      run(
+        (s) => {
+          const profiles = s.profiles.filter((p) => p.id !== id);
+          const { [id]: _a, ...schedule } = s.schedule;
+          const { [id]: _b, ...custom } = s.custom;
+          const { [id]: _c, ...plans } = s.plans;
+          return { profiles, schedule, plans, custom, activeId: s.activeId === id ? profiles[0].id : s.activeId };
+        },
+        async (r, s) => {
+          await r.deleteProfile(id);
+          await r.setActive(s.activeId);
+        },
+      );
+    },
+
+    scheduleWorkout: (date, workoutId) => {
+      const item: ScheduledItem = { id: newId(), workoutId };
+      const pid = get().activeId;
+      run(
+        (s) => {
+          const mine = s.schedule[pid] ?? {};
+          return { schedule: { ...s.schedule, [pid]: { ...mine, [date]: [...(mine[date] ?? []), item] } } };
+        },
+        (r) => r.addScheduled(pid, date, item),
+      );
+    },
+    unscheduleWorkout: (date, itemId) => {
+      const pid = get().activeId;
+      run(
+        (s) => {
+          const mine = { ...(s.schedule[pid] ?? {}) };
+          const list = (mine[date] ?? []).filter((it) => it.id !== itemId);
+          if (list.length) mine[date] = list;
+          else delete mine[date];
+          return { schedule: { ...s.schedule, [pid]: mine } };
+        },
+        (r) => r.removeScheduled(pid, itemId),
+      );
+    },
+    applyPlan: (plan, startMonday) => {
+      const pid = get().activeId;
+      const instance: PlanInstance = { id: newId(), planId: plan.id, startDate: startMonday };
+      const items = expandPlan(plan, startMonday).map((e) => ({
+        date: e.date,
+        item: { id: newId(), workoutId: e.workoutId, planInstanceId: instance.id } as ScheduledItem,
+      }));
+      run(
+        (s) => {
+          const mine = { ...(s.schedule[pid] ?? {}) };
+          for (const { date, item } of items) mine[date] = [...(mine[date] ?? []), item];
+          return {
+            schedule: { ...s.schedule, [pid]: mine },
+            plans: { ...s.plans, [pid]: [...(s.plans[pid] ?? []), instance] },
+          };
+        },
+        (r) => r.addPlan(pid, instance, items),
+      );
+    },
+    removePlanInstance: (instanceId) => {
+      const pid = get().activeId;
+      run(
+        (s) => {
+          const mine: Record<string, ScheduledItem[]> = {};
+          for (const [date, items] of Object.entries(s.schedule[pid] ?? {})) {
+            const keep = items.filter((it) => it.planInstanceId !== instanceId);
+            if (keep.length) mine[date] = keep;
+          }
+          return {
+            schedule: { ...s.schedule, [pid]: mine },
+            plans: { ...s.plans, [pid]: (s.plans[pid] ?? []).filter((i) => i.id !== instanceId) },
+          };
+        },
+        (r) => r.removePlan(pid, instanceId),
+      );
+    },
+
+    saveWorkout: (w) => {
+      const pid = get().activeId;
+      run(
+        (s) => {
+          const mine = s.custom[pid] ?? [];
+          const next = mine.some((x) => x.id === w.id) ? mine.map((x) => (x.id === w.id ? w : x)) : [...mine, w];
+          return { custom: { ...s.custom, [pid]: next } };
+        },
+        (r) => r.saveCustomWorkout(pid, w),
+      );
+    },
+    deleteWorkout: (id) => {
+      const pid = get().activeId;
+      run(
+        (s) => ({ custom: { ...s.custom, [pid]: (s.custom[pid] ?? []).filter((w) => w.id !== id) } }),
+        (r) => r.deleteCustomWorkout(pid, id),
+      );
+    },
     editWorkout: (editing) => set({ editing, view: 'builder' }),
     startRide: (rideWorkoutId) => set({ rideWorkoutId, view: 'ride' }),
   };
 });
-
-export const newId = uid;
 
 export function useActiveProfile(): Profile {
   const { profiles, activeId } = useStore();

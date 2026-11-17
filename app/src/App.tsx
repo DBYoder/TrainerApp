@@ -4,6 +4,7 @@ import { Library } from './views/Library';
 import { Plans } from './views/Plans';
 import { Profiles } from './views/Profiles';
 import { Ride } from './views/Ride';
+import { useEffect } from 'react';
 import { useActiveProfile, useStore } from './store';
 import type { View } from './store';
 
@@ -17,6 +18,24 @@ const NAV: Array<[View, string]> = [
 ];
 
 export function App() {
+  const { ready, error, hydrate, dismissError } = useStore();
+  useEffect(() => { void hydrate(); }, [hydrate]);
+  if (!ready) {
+    return <div className="page">{error ? <p className="banner" role="alert">{error}</p> : <p className="muted">Loading…</p>}</div>;
+  }
+  return (
+    <>
+      {error && (
+        <p className="banner" role="alert">
+          {error} <button onClick={dismissError}>Dismiss</button>
+        </p>
+      )}
+      <Shell />
+    </>
+  );
+}
+
+function Shell() {
   const { view, setView, profiles, activeId, setActive, editing } = useStore();
   const profile = useActiveProfile();
   return (
