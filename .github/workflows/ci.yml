@@ -53,7 +53,7 @@ jobs:
         run: |
           npm ci
           npm run dist:win
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: cadence-windows
           path: app/release/*.exe
